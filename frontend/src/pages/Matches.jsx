@@ -126,7 +126,7 @@ export default function Matches({ refreshKey = 0 }) {
 
   return (
     <div style={styles.screen}>
-      <div style={styles.title}>Deine Matches</div>
+      <h1 style={styles.title}>Deine Matches</h1>
       <div style={styles.subtitle}>
         {matches.length === 0
           ? 'Noch keine gegenseitigen Matches.'

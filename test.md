@@ -1,0 +1,184 @@
+# JobMatch – Testbericht
+
+**Stand:** 15.11.2026 · **Branch:** `prototype-v2` · **Umgebung:** Windows 11, .NET SDK 10.0.402, Node 24.21, Microsoft Edge
+
+## Ergebnis auf einen Blick
+
+| Ebene | Werkzeug | Tests | Ergebnis | Dauer |
+|---|---|---:|---|---:|
+| Backend – Unit | xUnit | 24 | ✅ alle bestanden | < 1 s |
+| Backend – Integration (echte API, SQLite) | xUnit + `WebApplicationFactory` | 15 | ✅ alle bestanden | ≈ 3 s |
+| Frontend – Komponenten | Vitest + React Testing Library (jsdom) | 42 | ✅ alle bestanden | ≈ 8 s |
+| End-to-End (echter Browser) | Playwright + Microsoft Edge | 9 | ✅ alle bestanden | ≈ 30 s |
+| **Gesamt** | | **90** | **✅ 90 / 90** | |
+| Statische Prüfung | ESLint (`npm run lint`) | – | ✅ 0 Fehler, 0 Warnungen | ≈ 3 s |
+
+Alle Tests laufen mit **eigenen, temporären Datenbanken**. Die lokale `backend/jobmatch.db` wird nicht verändert.
+
+## Tests ausführen
+
+```bash
+# Backend (Unit + Integration)
+dotnet test backend.Tests
+
+# Frontend-Komponenten
+cd frontend && npm test
+
+# Lint (ESLint mit React-Hooks-Regeln)
+cd frontend && npm run lint
+
+# End-to-End (startet Backend auf Port 5299 und Frontend auf Port 5199 selbst)
+cd frontend && npm run test:e2e
+```
+
+Die End-to-End-Tests nutzen das installierte Microsoft Edge (`channel: 'msedge'`). Ein Browser-Download ist nicht nötig. Screenshots werden bei jedem Lauf nach `docs/test-screenshots/` geschrieben.
+
+---
+
+## 1. Backend – Unit-Tests (24)
+
+Projekt: `backend.Tests/Unit`
+
+### Matching (`MatchingServiceTests`, 11)
+
+| Test | Prüft | Ergebnis |
+|---|---|---|
+| Gut passende Pflichtantworten ergeben hohen Score | Score ≥ 80 und Begründung „Tech-Stack“ | ✅ |
+| Leere Antworten ergeben 0 und einen Hinweis | kein Absturz, verständlicher Hinweis | ✅ |
+| Unbeantwortete optionale Fragen senken den Score nicht | Kriterien ohne Antwort werden übersprungen | ✅ |
+| Gut passende optionale Antworten halten den Score hoch | Score ≥ 85 | ✅ |
+| Mehr Bürotage als gewünscht senken den Score | „höchstens“-Vergleich | ✅ |
+| Zu niedriges Deutschniveau senkt den Score, höheres nicht | „mindestens“-Vergleich | ✅ |
+| KI-Tools bevorzugen passende Haltung (2 Fälle) | Vergleichstabelle Wunsch ↔ Regel | ✅ ✅ |
+| Gemeinsame Themen in Freitexten erscheinen als Begründung | „Ihr legt beide Wert auf …“, höchstens 3 Gründe | ✅ |
+| Freitexte ohne gemeinsame Themen senken den Score | 15-%-Anteil wirkt | ✅ |
+| Score bleibt zwischen 0 und 100 | Grenzwerte | ✅ |
+
+### Themenerkennung in Freitexten (`TextThemesTests`, 5)
+
+| Test | Ergebnis |
+|---|---|
+| Erkennt Themen über Wortstämme (Feedback, Mentoring, Weiterentwicklung) | ✅ |
+| „selbst erschaffen“ zählt **nicht** als eigenständiges Problemlösen (früherer Fehltreffer) | ✅ |
+| „selbst zu verstehen“ zählt als eigenständiges Problemlösen | ✅ |
+| Groß- und Kleinschreibung ist egal | ✅ |
+| Leerer Text ergibt keine Themen | ✅ |
+
+### Fragenkatalog (`QuestionnaireCatalogTests`, 8)
+
+| Test | Ergebnis |
+|---|---|
+| Beide Seiten haben 37 Fragen | ✅ |
+| Schlüssel sind pro Seite eindeutig | ✅ |
+| Jede Auswahlfrage hat eine Gegenfrage auf der anderen Seite | ✅ |
+| Kategorien sind auf beiden Seiten gleich und gleich sortiert | ✅ |
+| Skalenfragen haben Beschriftungen, Auswahlfragen haben Optionen | ✅ |
+| Freitexte liegen in der Kategorie „Persönlich“ | ✅ |
+| Keine sensiblen Fragen nach Art. 9 DSGVO (Alter, Religion, Gesundheit …) | ✅ |
+| Unbekannte Jobkategorie wird abgelehnt | ✅ |
+
+## 2. Backend – Integrationstests (15)
+
+Projekt: `backend.Tests/Integration`. Die echte API läuft im Speicher mit eigener SQLite-Datei und Test-Schlüssel.
+
+| Test | Prüft | Ergebnis |
+|---|---|---|
+| Login mit Demo-Konto | Token, Rolle, Refresh-Cookie ist `HttpOnly` | ✅ |
+| Falsches Passwort | 401 | ✅ |
+| `/me` ohne und mit Token | 401, danach E-Mail und Rolle | ✅ |
+| Refresh rotiert das Token und erkennt Wiederverwendung | neues Token; ein altes Token wird abgelehnt **und** widerruft alle aktiven Tokens | ✅ |
+| Registrierung mit vorhandener E-Mail | 400 | ✅ |
+| CORS | nur konfigurierte Origins erhalten `Access-Control-Allow-Origin` | ✅ |
+| **Production:** keine Demo-Konten | Seeder läuft nur in Development | ✅ |
+| Fragebogen liefert 37 Fragen mit Kategorie und Skalenbeschriftung | API-Vertrag | ✅ |
+| Fehlende Pflichtantwort | 400 mit Fragetext in der Meldung | ✅ |
+| Ungültige optionale Antworten (3 Fälle: 7 Bürotage, Skala 9, Text statt Liste) | 400 | ✅ ✅ ✅ |
+| Gültige Antworten speichern und laden | Werte kommen unverändert zurück | ✅ |
+| Swipe, Rückgängig und Match | Score und Gründe; Passen → Rückgängig (204) → Karte wieder da; beide Interesse → Match mit freigeschalteter E-Mail; Rückgängig nach Match → 409 | ✅ |
+| Interesse am eigenen Profil | 400 | ✅ |
+
+## 3. Frontend – Komponententests (42)
+
+Die API ist gemockt, die Komponenten laufen echt in jsdom. Bedienung wie ein Mensch über `user-event`, Abfragen bevorzugt über Rollen und Labels, also so, wie Screenreader die Seite sehen.
+
+| Datei | Tests | Schwerpunkte | Ergebnis |
+|---|---:|---|---|
+| `AuthForm.test.jsx` | 6 | Labels mit Feldern verknüpft; Fehler am Feld mit `aria-invalid` und Fokus; 401 → „E-Mail oder Passwort stimmt nicht“; Server nicht erreichbar; Enter sendet ab; Registrierung prüft Name und Passwortlänge | ✅ 6/6 |
+| `Navigation.test.jsx` | 7 | Navbar: 3 Bereiche, `aria-current`, Zähler; Kontomenü öffnet, fokussiert, schließt mit Escape, meldet ab; Handy: 4 Tabs; Footer-Links; Swipe-Buttons mit Text, Tastenkürzeln und ohne „Super Like“ | ✅ 7/7 |
+| `Questionnaire.test.jsx` | 8 | Schritte pro Kategorie mit Fortschritt; Pflichtfrage blockiert „Weiter“; Fokus auf neuer Schrittüberschrift; Skalenbeschriftung; Speichern sendet alle Antworten; Hinweis zu sensiblen Daten; Übersicht gruppiert, „x offen“, Filter „Offen“, API-Hinweis | ✅ 8/8 |
+| `SwipeScreen.test.jsx` | 5 | Karte mit Score und Position; ohne Profile keine Aktionen; Ladefehler als Hinweis; Pfeil links → Passen → Rückgängig; Match im Kartenbereich mit Fokus, ohne Rückgängig | ✅ 5/5 |
+| `LegalPage.test.jsx` | 3 | Datenschutz nennt Cookie, Matching und Rechte; Impressum nach § 5 DDG; „Zurück“ | ✅ 3/3 |
+| `ProfileForm.test.jsx` | 9 | Bewerber- und Unternehmensvariante: alle Labels mit Feldern verknüpft, Auswahlgruppen über ihr Label benannt, Gehaltsspanne mit eigenen Feldnamen; leerer Name (auch nur Leerzeichen) → Fehler am Feld mit `aria-invalid`, Beschreibung und Fokus; Speichern übergibt Text-, Auswahl-, Mehrfachauswahl- und Tag-Felder; vorhandene Werte vorbelegt, Tag per „… entfernen“ löschbar | ✅ 9/9 |
+| `JobTypeSelect.test.jsx` | 4 | Überschrift je Rolle; Auswahl als `aria-pressed`; „Fragen beantworten“ übergibt die Kategorie; komplett per Tastatur bedienbar | ✅ 4/4 |
+
+## 4. End-to-End-Tests (9) mit Screenshots
+
+Playwright startet Backend und Frontend selbst, legt eine frische Datenbank an und füllt die Fragebögen beider Demo-Konten über die API. Danach laufen die Abläufe in Edge.
+
+| # | Test | Ergebnis |
+|---|---|---|
+| 0 | Setup: Fragebögen beider Demo-Konten über die API füllen | ✅ |
+| 1 | Login: falsches Passwort zeigt verständlichen Fehler am Feld | ✅ |
+| 2 | Tastatur: sichtbarer Fokusring | ✅ |
+| 3 | Datenschutz und Impressum ohne Login erreichbar | ✅ |
+| 4 | Keine Anfragen an Google oder andere Drittanbieter | ✅ |
+| 5 | Bewerberin: Karte, Passen per Pfeiltaste, Rückgängig, Interesse zeigen | ✅ |
+| 6 | Unternehmen: Match im Kartenbereich, Kontakt freigeschaltet | ✅ |
+| 7 | Fragebogen: Übersicht nach Kategorien, Schritte, Pflichtprüfung | ✅ |
+| 8 | Handy: Tab-Leiste, kein waagerechtes Scrollen, Fußleiste frei | ✅ |
+
+### Login mit falschem Passwort
+Die Fehlermeldung steht am Passwortfeld, nennt eine Lösung, und der Fokus springt dorthin.
+
+![Login-Fehler](docs/test-screenshots/01-login-fehler.png)
+
+### Fokusring bei Tastaturbedienung
+Per Tab erreicht der Test das E-Mail-Feld und prüft per `getComputedStyle`, dass ein durchgezogener Rahmen zu sehen ist.
+
+![Fokusring](docs/test-screenshots/02-fokusring.png)
+
+### Datenschutzerklärung ohne Login
+
+![Datenschutz](docs/test-screenshots/03-datenschutz.png)
+
+### Swipe-Karte der Bewerberin
+Score, drei Gründe (davon einer aus den Freitexten), beschriftete Aktionen und ein Hinweis zur Tastatur.
+
+![Swipe-Karte](docs/test-screenshots/04-swipe-karte.png)
+
+### Nach dem Passen: „Alles gesehen“ mit Rückgängig
+Ohne weitere Profile werden die Aktionen ausgeblendet. „Rückgängig“ holt die Karte im Test erfolgreich zurück.
+
+![Alles gesehen](docs/test-screenshots/05-alles-gesehen-rueckgaengig.png)
+
+### Match beim Unternehmen
+
+![Match](docs/test-screenshots/06-match.png)
+
+### Matches mit freigeschaltetem Kontakt
+
+![Matches](docs/test-screenshots/07-matches-kontakt.png)
+
+### Antwortenübersicht nach Kategorien
+
+![Antwortenübersicht](docs/test-screenshots/08-antworten-uebersicht.png)
+
+### Fragebogen in Schritten
+
+![Fragebogen-Schritt](docs/test-screenshots/09-fragebogen-schritt.png)
+
+### Pflichtfrage blockiert „Weiter“
+
+![Pflichtfrage](docs/test-screenshots/10-pflichtfrage.png)
+
+### Handyansicht mit Tab-Leiste
+
+<img src="docs/test-screenshots/11-mobil-tab-leiste.png" alt="Handyansicht" width="300" />
+
+---
+
+## Was (noch) nicht abgedeckt ist
+
+- **Wischgeste mit Maus oder Finger:** In den Komponententests ist `react-tinder-card` durch eine Attrappe ersetzt. End-to-End wird per Pfeiltaste und Button geswiped, nicht per Drag.
+- **Registrierung End-to-End** und **Sitzungswiederherstellung nach Neuladen** sind nur auf API-Ebene getestet.
+- **Andere Browser:** End-to-End läuft nur in Edge (Chromium). Firefox und Safari bräuchten einen Playwright-Browser-Download.

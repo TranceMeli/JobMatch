@@ -50,10 +50,10 @@ function getInitials(name = '') {
 
 // role kommt als "User" oder "Admin" vom Backend (Roles.cs), nicht mehr "applicant"/"company".
 export default function ProfileCard({ role, profile, onContinue, onEdit }) {
+  // Hooks vor dem frühen Return, sonst ändert sich die Hook-Reihenfolge, sobald profile geladen ist
+  const bp = useBreakpoint()
   if (!profile) return null
   const isApplicant = role === 'User'
-
-  const bp = useBreakpoint()
   const cardWidth = widthFor(bp, { mobile: 360, tablet: 440, desktop: 480 })
 
   const tags = isApplicant ? profile.skills : profile.requiredSkills
@@ -62,7 +62,7 @@ export default function ProfileCard({ role, profile, onContinue, onEdit }) {
 
   return (
     <div style={styles.screen}>
-      <div style={styles.heading}>Dein Profil ist gespeichert</div>
+      <h1 style={styles.heading}>Dein Profil ist gespeichert</h1>
       <div style={styles.subheading}>So sehen andere dich (Vorschau).</div>
 
       <div style={{ ...styles.card, maxWidth: `${cardWidth}px` }}>

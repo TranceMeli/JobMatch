@@ -47,7 +47,7 @@ const styles = {
   },
 }
 
-export default function TagInput({ tags, onChange, placeholder = 'Tag hinzufügen' }) {
+export default function TagInput({ id, tags, onChange, placeholder = 'Tag hinzufügen' }) {
   const [input, setInput] = useState('')
 
   function add() {
@@ -69,6 +69,7 @@ export default function TagInput({ tags, onChange, placeholder = 'Tag hinzufüge
     <div>
       <div style={styles.row}>
         <input
+          id={id}
           style={styles.input}
           type="text"
           value={input}
@@ -84,7 +85,7 @@ export default function TagInput({ tags, onChange, placeholder = 'Tag hinzufüge
         {tags.map((tag, i) => (
           <span key={tag} style={styles.tag}>
             {tag}
-            <button style={styles.removeBtn} onClick={() => remove(i)} type="button">
+            <button style={styles.removeBtn} onClick={() => remove(i)} type="button" aria-label={`${tag} entfernen`}>
               <Icon name="close" size={12} />
             </button>
           </span>

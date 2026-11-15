@@ -140,3 +140,7 @@ Thumbs.db
 .env
 .env.*
 !.env.example
+# Testausgaben (Playwright, Vitest)
+frontend/test-results/
+frontend/playwright-report/
+frontend/e2e-results.json

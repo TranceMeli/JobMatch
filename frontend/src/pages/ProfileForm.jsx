@@ -1,6 +1,7 @@
+import Icon from '../components/Icon'
 import TagInput from '../components/TagInput'
 import ToggleGroup from '../components/ToggleGroup'
-import { useState } from 'react'
+import { useId, useRef, useState } from 'react'
 
 const EXPERIENCE_LEVELS = ['Junior', 'Mid', 'Senior', 'Lead']
 const REMOTE_OPTIONS = ['Remote', 'Hybrid', 'Vor Ort']
@@ -35,10 +36,10 @@ const styles = {
     padding: '28px 24px',
   },
   pageLeft: { borderRight: '1px solid var(--color-border)' },
-  title:     { fontSize: 'var(--text-xl)', fontWeight: '600', color: 'var(--color-text-primary)', marginBottom: '4px' },
+  title:     { margin: 0, fontSize: 'var(--text-xl)', fontWeight: '600', color: 'var(--color-text-primary)', marginBottom: '4px' },
   subtitle:  { fontSize: 'var(--text-base)', color: 'var(--color-text-secondary)', marginBottom: '24px' },
   section:      { marginTop: '28px', marginBottom: '14px' },
-  sectionTitle: { fontSize: 'var(--text-sm)', fontWeight: '600', color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' },
+  sectionTitle: { margin: 0, fontSize: 'var(--text-sm)', fontWeight: '600', color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' },
   group:     { marginBottom: '16px' },
   label:     { display: 'block', fontSize: 'var(--text-sm)', color: 'var(--color-text-secondary)', marginBottom: '5px', fontWeight: '500' },
   input: {
@@ -53,6 +54,9 @@ const styles = {
     background: 'var(--color-surface)', color: 'var(--color-text-primary)',
     fontSize: 'var(--text-base)', outline: 'none', resize: 'vertical', minHeight: '90px',
   },
+  inputInvalid: { border: '2px solid var(--color-danger-text)', padding: '9px 11px' },
+  fieldError: { display: 'flex', gap: '4px', alignItems: 'flex-start', marginTop: '5px', fontSize: 'var(--text-sm)', lineHeight: '1.4', color: 'var(--color-danger-text)' },
+  visuallyHidden: { position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' },
   splitRow:  { display: 'flex', gap: '10px' },
   splitCol:  { flex: 1 },
   submitBtn: {
@@ -94,88 +98,103 @@ const INITIAL_FORM = {
 export default function ProfileForm({ role, onSubmit, initialValues }) {
   const isApplicant = role === 'User'
   const [form, setForm] = useState(() => ({ ...INITIAL_FORM, ...(initialValues || {}) }))
+  const [nameError, setNameError] = useState('')
+  const nameRef = useRef(null)
+  const uid = useId()
+  const id = (key) => `${uid}-${key}`
 
   function update(key, value) {
     setForm((prev) => ({ ...prev, [key]: value }))
+    if (key === 'name' && value.trim()) setNameError('')
   }
 
-  function handleSubmit() {
-    if (!form.name.trim()) return
+  function handleSubmit(e) {
+    e.preventDefault()
+    if (!form.name.trim()) {
+      setNameError(isApplicant ? 'Gib deinen Namen ein.' : 'Gib den Namen des Unternehmens ein.')
+      nameRef.current?.focus()
+      return
+    }
     onSubmit(form)
   }
 
+  function textField(key, label, { type = 'text', placeholder } = {}) {
+    return (
+      <div style={styles.group}>
+        <label htmlFor={id(key)} style={styles.label}>{label}</label>
+        <input id={id(key)} style={styles.input} type={type} placeholder={placeholder}
+          value={form[key]} onChange={(e) => update(key, e.target.value)} />
+      </div>
+    )
+  }
+
+  // Auswahlgruppen haben kein einzelnes Feld: das Label benennt die Gruppe
+  function toggleField(key, label, options, multiple = false) {
+    return (
+      <div style={styles.group}>
+        <div id={id(key)} style={styles.label}>{label}</div>
+        <ToggleGroup options={options} value={form[key]} onChange={(v) => update(key, v)}
+          multiple={multiple} labelledBy={id(key)} />
+      </div>
+    )
+  }
+
+  function tagField(key, label, placeholder) {
+    return (
+      <div style={styles.group}>
+        <label htmlFor={id(key)} style={styles.label}>{label}</label>
+        <TagInput id={id(key)} tags={form[key]} onChange={(tags) => update(key, tags)} placeholder={placeholder} />
+      </div>
+    )
+  }
+
+  const nameErrorId = id('name-error')
+
   return (
     <div style={styles.breakout}>
-      <div style={styles.book}>
+      <form style={styles.book} onSubmit={handleSubmit} noValidate>
         <div style={{ ...styles.page, ...styles.pageLeft }}>
-          <div style={styles.title}>{isApplicant ? 'Dein Bewerberprofil' : 'Unternehmensprofil'}</div>
+          <h1 style={styles.title}>{isApplicant ? 'Dein Bewerberprofil' : 'Unternehmensprofil'}</h1>
           <div style={styles.subtitle}>{isApplicant ? 'Einmal ausfüllen, für jedes Match nutzen.' : 'Zeig, wofür ihr steht und wen ihr sucht.'}</div>
 
           <div style={styles.group}>
-            <label style={styles.label}>{isApplicant ? 'Vollständiger Name *' : 'Unternehmensname *'}</label>
-            <input style={styles.input} type="text" placeholder={isApplicant ? 'z.B. Anna Schmidt' : 'z.B. TechBau GmbH'}
+            <label htmlFor={id('name')} style={styles.label}>{isApplicant ? 'Vollständiger Name *' : 'Unternehmensname *'}</label>
+            <input id={id('name')} ref={nameRef} required
+              style={{ ...styles.input, ...(nameError ? styles.inputInvalid : {}) }}
+              type="text" placeholder={isApplicant ? 'z.B. Anna Schmidt' : 'z.B. TechBau GmbH'}
+              aria-invalid={nameError ? 'true' : undefined}
+              aria-describedby={nameError ? nameErrorId : undefined}
               value={form.name} onChange={(e) => update('name', e.target.value)} />
+            {nameError && (
+              <div id={nameErrorId} style={styles.fieldError}>
+                <Icon name="error" size={16} />
+                <span>{nameError}</span>
+              </div>
+            )}
           </div>
 
           {isApplicant ? (
             <>
-              <div style={styles.section}><div style={styles.sectionTitle}>Position</div></div>
-              <div style={styles.group}>
-                <label style={styles.label}>Gewünschte Position</label>
-                <input style={styles.input} type="text" placeholder="z.B. Junior Frontend Developer"
-                  value={form.desiredPosition} onChange={(e) => update('desiredPosition', e.target.value)} />
-              </div>
-              <div style={styles.group}>
-                <label style={styles.label}>Erfahrungslevel</label>
-                <ToggleGroup options={EXPERIENCE_LEVELS} value={form.experienceLevel} onChange={(v) => update('experienceLevel', v)} />
-              </div>
-              <div style={styles.group}>
-                <label style={styles.label}>Ausbildung</label>
-                <input style={styles.input} type="text" placeholder="z.B. FIAE-Ausbildung, Lutz + Grub Academy"
-                  value={form.education} onChange={(e) => update('education', e.target.value)} />
-              </div>
+              <div style={styles.section}><h2 style={styles.sectionTitle}>Position</h2></div>
+              {textField('desiredPosition', 'Gewünschte Position', { placeholder: 'z.B. Junior Frontend Developer' })}
+              {toggleField('experienceLevel', 'Erfahrungslevel', EXPERIENCE_LEVELS)}
+              {textField('education', 'Ausbildung', { placeholder: 'z.B. FIAE-Ausbildung, Lutz + Grub Academy' })}
 
-              <div style={styles.section}><div style={styles.sectionTitle}>Skills & Sprachen</div></div>
-              <div style={styles.group}>
-                <label style={styles.label}>Skills</label>
-                <TagInput tags={form.skills} onChange={(tags) => update('skills', tags)} placeholder="z.B. React" />
-              </div>
-              <div style={styles.group}>
-                <label style={styles.label}>Sprachen</label>
-                <TagInput tags={form.languages} onChange={(tags) => update('languages', tags)} placeholder="z.B. Deutsch" />
-              </div>
+              <div style={styles.section}><h2 style={styles.sectionTitle}>Skills & Sprachen</h2></div>
+              {tagField('skills', 'Skills', 'z.B. React')}
+              {tagField('languages', 'Sprachen', 'z.B. Deutsch')}
             </>
           ) : (
             <>
-              <div style={styles.section}><div style={styles.sectionTitle}>Unternehmen</div></div>
-              <div style={styles.group}>
-                <label style={styles.label}>Branche</label>
-                <input style={styles.input} type="text" placeholder="z.B. Software / FinTech / E-Commerce"
-                  value={form.industry} onChange={(e) => update('industry', e.target.value)} />
-              </div>
-              <div style={styles.group}>
-                <label style={styles.label}>Unternehmensgröße</label>
-                <ToggleGroup options={COMPANY_SIZES} value={form.companySize} onChange={(v) => update('companySize', v)} />
-              </div>
-              <div style={styles.group}>
-                <label style={styles.label}>Standorte</label>
-                <TagInput tags={form.locations} onChange={(tags) => update('locations', tags)} placeholder="z.B. Karlsruhe" />
-              </div>
+              <div style={styles.section}><h2 style={styles.sectionTitle}>Unternehmen</h2></div>
+              {textField('industry', 'Branche', { placeholder: 'z.B. Software / FinTech / E-Commerce' })}
+              {toggleField('companySize', 'Unternehmensgröße', COMPANY_SIZES)}
+              {tagField('locations', 'Standorte', 'z.B. Karlsruhe')}
 
-              <div style={styles.section}><div style={styles.sectionTitle}>Offene Stelle</div></div>
-              <div style={styles.group}>
-                <label style={styles.label}>Gesuchte Stelle</label>
-                <input style={styles.input} type="text" placeholder="z.B. Frontend Developer (React)"
-                  value={form.jobtitle} onChange={(e) => update('jobtitle', e.target.value)} />
-              </div>
-              <div style={styles.group}>
-                <label style={styles.label}>Erforderliche Erfahrung</label>
-                <ToggleGroup options={EXPERIENCE_LEVELS} value={form.requiredExperience} onChange={(v) => update('requiredExperience', v)} />
-              </div>
-              <div style={styles.group}>
-                <label style={styles.label}>Gesuchte Skills</label>
-                <TagInput tags={form.requiredSkills} onChange={(tags) => update('requiredSkills', tags)} placeholder="z.B. TypeScript" />
-              </div>
+              <div style={styles.section}><h2 style={styles.sectionTitle}>Offene Stelle</h2></div>
+              {textField('jobtitle', 'Gesuchte Stelle', { placeholder: 'z.B. Frontend Developer (React)' })}
+              {toggleField('requiredExperience', 'Erforderliche Erfahrung', EXPERIENCE_LEVELS)}
+              {tagField('requiredSkills', 'Gesuchte Skills', 'z.B. TypeScript')}
             </>
           )}
         </div>
@@ -183,90 +202,56 @@ export default function ProfileForm({ role, onSubmit, initialValues }) {
         <div style={styles.page}>
           {isApplicant ? (
             <>
-              <div style={{ ...styles.sectionTitle, marginBottom: '14px' }}>Präferenzen</div>
-              <div style={styles.group}>
-                <label style={styles.label}>Standort</label>
-                <input style={styles.input} type="text" placeholder="z.B. Karlsruhe"
-                  value={form.location} onChange={(e) => update('location', e.target.value)} />
-              </div>
-              <div style={styles.group}>
-                <label style={styles.label}>Remote-Präferenz</label>
-                <ToggleGroup options={REMOTE_OPTIONS} value={form.remotePreference} onChange={(v) => update('remotePreference', v)} />
-              </div>
-              <div style={styles.group}>
-                <label style={styles.label}>Gehaltsvorstellung (€ / Jahr)</label>
-                <input style={styles.input} type="number" placeholder="z.B. 55000"
-                  value={form.salaryExpectation} onChange={(e) => update('salaryExpectation', e.target.value)} />
-              </div>
-              <div style={styles.group}>
-                <label style={styles.label}>Verfügbarkeit</label>
-                <ToggleGroup options={AVAILABILITY_OPTIONS} value={form.availability} onChange={(v) => update('availability', v)} />
-              </div>
+              <h2 style={{ ...styles.sectionTitle, marginBottom: '14px' }}>Präferenzen</h2>
+              {textField('location', 'Standort', { placeholder: 'z.B. Karlsruhe' })}
+              {toggleField('remotePreference', 'Remote-Präferenz', REMOTE_OPTIONS)}
+              {textField('salaryExpectation', 'Gehaltsvorstellung (€ / Jahr)', { type: 'number', placeholder: 'z.B. 55000' })}
+              {toggleField('availability', 'Verfügbarkeit', AVAILABILITY_OPTIONS)}
 
-              <div style={styles.section}><div style={styles.sectionTitle}>Links</div></div>
-              <div style={styles.group}>
-                <label style={styles.label}>GitHub</label>
-                <input style={styles.input} type="url" placeholder="https://github.com/..."
-                  value={form.githubUrl} onChange={(e) => update('githubUrl', e.target.value)} />
-              </div>
-              <div style={styles.group}>
-                <label style={styles.label}>LinkedIn</label>
-                <input style={styles.input} type="url" placeholder="https://linkedin.com/in/..."
-                  value={form.linkedinUrl} onChange={(e) => update('linkedinUrl', e.target.value)} />
-              </div>
-              <div style={styles.group}>
-                <label style={styles.label}>Portfolio</label>
-                <input style={styles.input} type="url" placeholder="https://..."
-                  value={form.portfolioUrl} onChange={(e) => update('portfolioUrl', e.target.value)} />
-              </div>
-              <div style={styles.group}>
-                <label style={styles.label}>Lebenslauf (Link)</label>
-                <input style={styles.input} type="url" placeholder="Link zu PDF, Drive o.ä."
-                  value={form.resumeUrl} onChange={(e) => update('resumeUrl', e.target.value)} />
-              </div>
+              <div style={styles.section}><h2 style={styles.sectionTitle}>Links</h2></div>
+              {textField('githubUrl', 'GitHub', { type: 'url', placeholder: 'https://github.com/...' })}
+              {textField('linkedinUrl', 'LinkedIn', { type: 'url', placeholder: 'https://linkedin.com/in/...' })}
+              {textField('portfolioUrl', 'Portfolio', { type: 'url', placeholder: 'https://...' })}
+              {textField('resumeUrl', 'Lebenslauf (Link)', { type: 'url', placeholder: 'Link zu PDF, Drive o.ä.' })}
             </>
           ) : (
             <>
-              <div style={{ ...styles.sectionTitle, marginBottom: '14px' }}>Konditionen</div>
-              <div style={styles.group}>
-                <label style={styles.label}>Remote-Optionen</label>
-                <ToggleGroup options={REMOTE_OPTIONS} value={form.remoteOptions} onChange={(v) => update('remoteOptions', v)} multiple />
-              </div>
-              <div style={styles.group}>
-                <label style={styles.label}>Gehaltsspanne (€ / Jahr)</label>
+              <h2 style={{ ...styles.sectionTitle, marginBottom: '14px' }}>Konditionen</h2>
+              {toggleField('remoteOptions', 'Remote-Optionen', REMOTE_OPTIONS, true)}
+              <div style={styles.group} role="group" aria-labelledby={id('salary')}>
+                <div id={id('salary')} style={styles.label}>Gehaltsspanne (€ / Jahr)</div>
                 <div style={styles.splitRow}>
                   <div style={styles.splitCol}>
-                    <input style={styles.input} type="number" placeholder="Min, z.B. 50000"
+                    <label htmlFor={id('salaryMin')} style={styles.visuallyHidden}>Gehalt minimum (€ / Jahr)</label>
+                    <input id={id('salaryMin')} style={styles.input} type="number" placeholder="Min, z.B. 50000"
                       value={form.salaryMin} onChange={(e) => update('salaryMin', e.target.value)} />
                   </div>
                   <div style={styles.splitCol}>
-                    <input style={styles.input} type="number" placeholder="Max, z.B. 65000"
+                    <label htmlFor={id('salaryMax')} style={styles.visuallyHidden}>Gehalt maximum (€ / Jahr)</label>
+                    <input id={id('salaryMax')} style={styles.input} type="number" placeholder="Max, z.B. 65000"
                       value={form.salaryMax} onChange={(e) => update('salaryMax', e.target.value)} />
                   </div>
                 </div>
               </div>
-              <div style={styles.group}>
-                <label style={styles.label}>Benefits</label>
-                <TagInput tags={form.benefits} onChange={(tags) => update('benefits', tags)} placeholder="z.B. Homeoffice-Budget" />
-              </div>
+              {tagField('benefits', 'Benefits', 'z.B. Homeoffice-Budget')}
             </>
           )}
 
-          <div style={styles.section}><div style={styles.sectionTitle}>{isApplicant ? 'Über dich' : 'Unternehmenskultur'}</div></div>
+          <div style={styles.section}><h2 style={styles.sectionTitle}>{isApplicant ? 'Über dich' : 'Unternehmenskultur'}</h2></div>
           <div style={styles.group}>
-            <label style={styles.label}>{isApplicant ? 'Kurze Bio' : 'Unternehmens-Pitch'}</label>
-            <textarea style={styles.textarea}
+            <label htmlFor={id('bio')} style={styles.label}>{isApplicant ? 'Kurze Bio' : 'Unternehmens-Pitch'}</label>
+            <textarea id={id('bio')} style={styles.textarea}
               placeholder={isApplicant ? 'Was macht dich besonders?' : 'Warum sollte jemand bei euch arbeiten?'}
               value={form.bio} onChange={(e) => update('bio', e.target.value)} />
           </div>
 
-          <button style={styles.submitBtn} onClick={handleSubmit}
-            onMouseEnter={(e) => (e.target.style.backgroundColor = 'var(--color-accent-hover)')}
-            onMouseLeave={(e) => (e.target.style.backgroundColor = 'var(--color-accent)')}>
+          <button type="submit" style={styles.submitBtn}
+            onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'var(--color-accent-hover)')}
+            onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'var(--color-accent)')}>
             {initialValues?.name ? 'Profil speichern →' : 'Profil erstellen →'}
           </button>
         </div>
-      </div>
+      </form>
     </div>
   )
 }

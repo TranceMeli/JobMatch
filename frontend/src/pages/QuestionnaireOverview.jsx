@@ -66,7 +66,7 @@ const styles = {
   },
   pillActive: {
     background: 'var(--color-nav-bg)',
-    borderColor: 'var(--color-nav-bg)',
+    border: '1px solid var(--color-nav-bg)',
     color: '#fff',
     fontWeight: '600',
   },

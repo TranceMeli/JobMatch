@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import SwipeButtons from '../components/SwipeButtons'
 import SwipeCard from '../components/SwipeCard'
 import Icon from '../components/Icon'
@@ -155,13 +155,15 @@ export default function SwipeScreen({ role, jobType, onInterest, onShowMatches }
   const matchHeadingRef = useRef(null)
   // react-tinder-card ruft onSwipe mit dem Handler vom ersten Render auf – deshalb die Karten per Ref lesen
   const cardsRef = useRef(cards)
-  cardsRef.current = cards
+  useLayoutEffect(() => {
+    cardsRef.current = cards
+  }, [cards])
 
   const isApplicant = role === 'User'
 
   const refs = useMemo(
     () => cards.map(() => React.createRef()),
-    [cards.length],
+    [cards],
   )
 
   useEffect(() => {

@@ -419,6 +419,18 @@ Example:
 VITE_API_URL=http://localhost:5254
 ```
 
+## Tests
+
+JobMatch has 77 automated tests on three levels. Each run uses its own temporary database:
+
+```bash
+dotnet test backend.Tests          # backend: unit + integration (xUnit)
+cd frontend && npm test            # frontend components (Vitest + React Testing Library)
+cd frontend && npm run test:e2e    # end-to-end in Microsoft Edge (Playwright)
+```
+
+Results, findings, and screenshots are documented in [test.md](test.md).
+
 ## Contributing
 
 JobMatch is actively developed and open to contributions from anyone interested.

@@ -109,3 +109,5 @@ app.UseAuthorization();
 app.MapControllers();
 
 app.Run();
+// Für Integrationstests (WebApplicationFactory<Program>)
+public partial class Program { }

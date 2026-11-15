@@ -13,13 +13,13 @@ const styles = {
 
   chipActive: {
     background: 'var(--color-accent)',
-    borderColor: 'var(--color-accent)',
+    border: '1px solid var(--color-accent)',
     color: '#fff',
     fontWeight: '600',
   },
 }
 
-export default function ToggleGroup({ options, value, onChange, multiple = false }) {
+export default function ToggleGroup({ options, value, onChange, multiple = false, labelledBy }) {
   function isActive(opt) {
     return multiple ? Array.isArray(value) && value.includes(opt) : value === opt
   }
@@ -34,7 +34,7 @@ export default function ToggleGroup({ options, value, onChange, multiple = false
   }
 
   return (
-    <div style={styles.row}>
+    <div style={styles.row} role={labelledBy ? 'group' : undefined} aria-labelledby={labelledBy}>
       {options.map((opt) => (
         <button
           key={opt}

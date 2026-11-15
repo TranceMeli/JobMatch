@@ -175,7 +175,7 @@ function AccountMenu({ userName, compact, onProfile, onLogout }) {
     <div ref={wrapRef} style={styles.accountWrap}>
       <button
         type="button"
-        style={compact ? { ...styles.account, padding: '3px', borderColor: 'transparent' } : styles.account}
+        style={compact ? { ...styles.account, padding: '3px', border: '1px solid transparent' } : styles.account}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={compact ? `Kontomenü von ${userName || 'dir'}` : undefined}

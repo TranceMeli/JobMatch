@@ -44,7 +44,7 @@ const styles = {
     fontWeight: '600',
   },
   active: {
-    borderColor: 'var(--color-accent)',
+    border: '1px solid var(--color-accent)',
     background: 'var(--color-accent-bg)',
   },
   note: {
@@ -72,9 +72,9 @@ export default function JobTypeSelect({ role, onContinue }) {
   return (
     <div style={styles.screen}>
       <div style={styles.card}>
-        <div style={styles.title}>
+        <h1 style={styles.title}>
           {isApplicant ? 'Welche Stelle suchst du?' : 'Für welche Stelle sucht ihr?'}
-        </div>
+        </h1>
 
         <div style={styles.subtitle}>
           {isApplicant
@@ -86,6 +86,7 @@ export default function JobTypeSelect({ role, onContinue }) {
           <button
             key={jobType}
             type="button"
+            aria-pressed={selected === jobType}
             style={{ ...styles.option, ...(selected === jobType ? styles.active : {}) }}
             onClick={() => setSelected(jobType)}
           >

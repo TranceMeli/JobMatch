@@ -75,7 +75,7 @@ const styles = {
   },
   stepActive: {
     background: 'var(--color-nav-bg)',
-    borderColor: 'var(--color-nav-bg)',
+    border: '1px solid var(--color-nav-bg)',
     color: '#fff',
     fontWeight: '600',
   },
@@ -123,7 +123,7 @@ const styles = {
   },
   active: {
     background: 'var(--color-accent)',
-    borderColor: 'var(--color-accent)',
+    border: '1px solid var(--color-accent)',
     color: '#fff',
   },
   textarea: {
