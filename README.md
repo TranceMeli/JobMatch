@@ -211,42 +211,78 @@ Registration / Login
 
 ### Color Palette
 
-The user interface uses a consistent color palette. The following colors correspond to the CSS variables used in the frontend:
+<img src="docs/colors/palette.svg" alt="Core palette: Night blue #121A42, Navy #293681, Royal blue #3168D6, Ice blue #95CCDD, Mint #D0E7E6, Mist #EAEFF2" width="840" />
 
-| Preview | CSS Variable | Color Code | Usage |
-|:---:|---|:---:|---|
-| 🔵 | `--color-accent` | `#3168D6` | Primary accent for buttons, links, and active states |
-| 🟦 | `--color-accent-hover` | `#293681` | Hover state of primary buttons |
-| ⬜ | `--color-accent-bg` | `#EAF0FC` | Hover and selected states |
-| 🩵 | `--color-highlight` | `#95CCDD` | Background for tags and badges |
-| 🟦 | `--color-highlight-text` | `#293681` | Text on tags and badges |
-| 🩶 | `--color-surface-subtle` | `#D0E7E6` | Subtle surfaces, containers, and filters |
-| 🩶 | `--color-chip-bg` | `#D0E7E6` | Chip and filter background |
-| ⬜ | `--color-bg` | `#EAEFF2` | Page background |
-| ⬜ | `--color-surface` | `#FFFFFF` | Cards, containers, and other surfaces |
-| ◻️ | `--color-border` | `#BCD9DF` | Borders and subtle separators |
-| 🩵 | `--color-border-strong` | `#95CCDD` | More prominent separators |
-| 🔷 | `--color-text-primary` | `#121A42` | Primary text |
-| 🟦 | `--color-text-secondary` | `#293681` | Secondary text, labels, and subheadings |
-| 🔹 | `--color-text-muted` | `#4F6896` | Muted text and supporting information |
-| 🟦 | `--color-success` | `#293681` | Success messages and positive status indicators |
-| 🟩 | `--color-success-bg` | `#E2F4EB` | Background for success messages |
-| 🔴 | `--color-danger` | `#D93838` | Error and warning states |
-| 🟥 | `--color-danger-bg` | `#FCE8E8` | Background for error and warning messages |
-| 🔴 | `--color-danger-text` | `#A82525` | Error text on light and error backgrounds |
-| 🟦 | `--color-nav-bg` | `#293681` | Navigation bar (text `--color-nav-text` `#D0E7E6`, active item `#95CCDD`) |
-| ⬛ | `--color-footer-bg` | `#121A42` | Footer (text `--color-footer-text` `#D0E7E6`) |
-| 🩶 | `--color-section-head` | `#D0E7E6` | Section headers inside cards |
+Six core colors carry the whole interface. The layout uses a **navy frame**: navy navigation, a night-blue footer, content on the light mist background, and white cards. Royal blue is reserved for the one primary action per screen. Ice blue and mint mark badges, active items, and section headers. On phones, the main sections move to a navy tab bar at the bottom.
 
-The layout uses a navy frame: navy navigation, night-blue footer, content on `--color-bg`, and white cards. On phones the main sections move to a bottom tab bar.
+All colors are CSS variables in [`frontend/src/styles/global.css`](frontend/src/styles/global.css). Hover and selected states use dedicated variants of the same palette instead of introducing unrelated colors.
 
-The core colors of the design are dark blue (`#293681`), blue (`#3168D6`), light ice blue (`#95CCDD`), and a very light blue-green tone (`#D0E7E6`). Success and error colors are used separately for status states.
+#### Frame and brand
 
-Interactive states such as hover effects and selected items use dedicated variants (e.g. `--color-accent-hover`, `--color-accent-bg`) derived from this base palette instead of introducing unrelated colors.
+| | Variable | Hex | Used for |
+|:---:|---|---|---|
+| <img src="docs/colors/293681.svg" width="56" height="28" alt="#293681"> | `--color-nav-bg` | `#293681` | Navigation bar, hover state of primary buttons (`--color-accent-hover`) |
+| <img src="docs/colors/121A42.svg" width="56" height="28" alt="#121A42"> | `--color-footer-bg` | `#121A42` | Footer |
+| <img src="docs/colors/D0E7E6.svg" width="56" height="28" alt="#D0E7E6"> | `--color-nav-text` / `--color-footer-text` | `#D0E7E6` | Text in navigation and footer |
+| <img src="docs/colors/95CCDD.svg" width="56" height="28" alt="#95CCDD"> | `--color-nav-active-bg` | `#95CCDD` | Active navigation item, logo accent |
+
+#### Surfaces
+
+| | Variable | Hex | Used for |
+|:---:|---|---|---|
+| <img src="docs/colors/EAEFF2.svg" width="56" height="28" alt="#EAEFF2"> | `--color-bg` | `#EAEFF2` | Page background |
+| <img src="docs/colors/FFFFFF.svg" width="56" height="28" alt="#FFFFFF"> | `--color-surface` | `#FFFFFF` | Cards and containers |
+| <img src="docs/colors/D0E7E6.svg" width="56" height="28" alt="#D0E7E6"> | `--color-surface-subtle` / `--color-section-head` / `--color-chip-bg` | `#D0E7E6` | Section headers, chips, filters, page frame |
+| <img src="docs/colors/BCD9DF.svg" width="56" height="28" alt="#BCD9DF"> | `--color-border` | `#BCD9DF` | Borders and subtle separators |
+| <img src="docs/colors/95CCDD.svg" width="56" height="28" alt="#95CCDD"> | `--color-border-strong` | `#95CCDD` | Prominent separators, outlined buttons |
+
+#### Text
+
+| | Variable | Hex | Used for |
+|:---:|---|---|---|
+| <img src="docs/colors/121A42.svg" width="56" height="28" alt="#121A42"> | `--color-text-primary` | `#121A42` | Body text and headings |
+| <img src="docs/colors/293681.svg" width="56" height="28" alt="#293681"> | `--color-text-secondary` | `#293681` | Labels, subheadings, secondary text |
+| <img src="docs/colors/4F6896.svg" width="56" height="28" alt="#4F6896"> | `--color-text-muted` | `#4F6896` | Hints and metadata |
+
+#### Interaction and highlights
+
+| | Variable | Hex | Used for |
+|:---:|---|---|---|
+| <img src="docs/colors/3168D6.svg" width="56" height="28" alt="#3168D6"> | `--color-accent` | `#3168D6` | Primary buttons, progress bars, selected chips |
+| <img src="docs/colors/EAF0FC.svg" width="56" height="28" alt="#EAF0FC"> | `--color-accent-bg` | `#EAF0FC` | Hover and selected backgrounds, icon tiles |
+| <img src="docs/colors/95CCDD.svg" width="56" height="28" alt="#95CCDD"> | `--color-highlight` | `#95CCDD` | Match badge, tags, card top stripe |
+| <img src="docs/colors/293681.svg" width="56" height="28" alt="#293681"> | `--color-highlight-text` | `#293681` | Text on badges |
+
+#### Status
+
+| | Variable | Hex | Used for |
+|:---:|---|---|---|
+| <img src="docs/colors/A82525.svg" width="56" height="28" alt="#A82525"> | `--color-danger-text` | `#A82525` | Error text, "Passen" button |
+| <img src="docs/colors/D93838.svg" width="56" height="28" alt="#D93838"> | `--color-danger` | `#D93838` | Error borders |
+| <img src="docs/colors/FCE8E8.svg" width="56" height="28" alt="#FCE8E8"> | `--color-danger-bg` | `#FCE8E8` | Error message background, "x offen" badge |
+| <img src="docs/colors/E2F4EB.svg" width="56" height="28" alt="#E2F4EB"> | `--color-success-bg` | `#E2F4EB` | Success message background |
+
+#### Text and background pairs
+
+Every text/background combination used in the app meets WCAG AA (at least 4.5:1); most reach AAA (7:1).
+
+| Preview | Text | Background | Contrast | Used for |
+|:---:|---|---|---|---|
+| <img src="docs/colors/pair-121A42-FFFFFF.svg" width="120" height="36" alt="Body text on cards"> | `--color-text-primary` | `--color-surface` | 16.8:1 (AAA) | Body text on cards |
+| <img src="docs/colors/pair-D0E7E6-121A42.svg" width="120" height="36" alt="Footer"> | `--color-footer-text` | `--color-footer-bg` | 13.0:1 (AAA) | Footer |
+| <img src="docs/colors/pair-121A42-D0E7E6.svg" width="120" height="36" alt="Section headers"> | `--color-text-primary` | `--color-section-head` | 13.0:1 (AAA) | Section headers |
+| <img src="docs/colors/pair-121A42-95CCDD.svg" width="120" height="36" alt="Active navigation item"> | `--color-nav-active-text` | `--color-nav-active-bg` | 9.6:1 (AAA) | Active navigation item |
+| <img src="docs/colors/pair-D0E7E6-293681.svg" width="120" height="36" alt="Navigation"> | `--color-nav-text` | `--color-nav-bg` | 8.4:1 (AAA) | Navigation |
+| <img src="docs/colors/pair-293681-95CCDD.svg" width="120" height="36" alt="Match badge"> | `--color-highlight-text` | `--color-highlight` | 6.2:1 (AA) | Match badge |
+| <img src="docs/colors/pair-A82525-FCE8E8.svg" width="120" height="36" alt="Error messages"> | `--color-danger-text` | `--color-danger-bg` | 6.0:1 (AA) | Error messages |
+| <img src="docs/colors/pair-FFFFFF-3168D6.svg" width="120" height="36" alt="Primary buttons"> | white | `--color-accent` | 5.1:1 (AA) | Primary buttons |
+| <img src="docs/colors/pair-4F6896-EAEFF2.svg" width="120" height="36" alt="Supporting text on the page background"> | `--color-text-muted` | `--color-bg` | 4.8:1 (AA) | Hints on the page background |
+
+The swatches and contrast values are generated from `global.css`. After changing a color, run `npm run colors` in `frontend/`.
 
 ### Accessibility
 
-* Text and button colors meet WCAG AA contrast (white on `--color-accent`: 5.1:1, `--color-danger-text` on `--color-danger-bg`: 6:1)
+* All text/background pairs meet WCAG AA contrast (see the table above)
 * Every interactive element shows a visible keyboard focus ring (`--focus-ring`)
 * The swipe screen can be used with the keyboard (← pass, → show interest), and the last rating can be undone
 * Icons are decorative (`aria-hidden`); actions always carry a text label
@@ -421,7 +457,7 @@ VITE_API_URL=http://localhost:5254
 
 ## Tests
 
-JobMatch has 77 automated tests on three levels. Each run uses its own temporary database:
+JobMatch has 136 automated tests on three levels. Each run uses its own temporary database:
 
 ```bash
 dotnet test backend.Tests          # backend: unit + integration (xUnit)

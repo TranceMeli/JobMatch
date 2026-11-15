@@ -8,9 +8,11 @@
 |---|---|---:|---|---:|
 | Backend – Unit | xUnit | 24 | ✅ alle bestanden | < 1 s |
 | Backend – Integration (echte API, SQLite) | xUnit + `WebApplicationFactory` | 15 | ✅ alle bestanden | ≈ 3 s |
+| Backend – Sicherheit (echte API, SQLite) | xUnit + `WebApplicationFactory` | 33 | ✅ alle bestanden | ≈ 2 s |
 | Frontend – Komponenten | Vitest + React Testing Library (jsdom) | 42 | ✅ alle bestanden | ≈ 8 s |
+| Frontend – API-Client (`api.js`) | Vitest, axios gemockt | 13 | ✅ alle bestanden | < 1 s |
 | End-to-End (echter Browser) | Playwright + Microsoft Edge | 9 | ✅ alle bestanden | ≈ 30 s |
-| **Gesamt** | | **90** | **✅ 90 / 90** | |
+| **Gesamt** | | **136** | **✅ 136 / 136** | |
 | Statische Prüfung | ESLint (`npm run lint`) | – | ✅ 0 Fehler, 0 Warnungen | ≈ 3 s |
 
 Alle Tests laufen mit **eigenen, temporären Datenbanken**. Die lokale `backend/jobmatch.db` wird nicht verändert.
@@ -97,7 +99,69 @@ Projekt: `backend.Tests/Integration`. Die echte API läuft im Speicher mit eigen
 | Swipe, Rückgängig und Match | Score und Gründe; Passen → Rückgängig (204) → Karte wieder da; beide Interesse → Match mit freigeschalteter E-Mail; Rückgängig nach Match → 409 | ✅ |
 | Interesse am eigenen Profil | 400 | ✅ |
 
-## 3. Frontend – Komponententests (42)
+## 3. Backend – Sicherheitstests (33)
+
+Datei: `backend.Tests/Integration/SecurityTests.cs`. Jede Testklasse bekommt eine eigene Datenbank.
+
+### Zugriffsschutz und Token (`SecurityTests`, 20)
+
+| Test | Prüft | Ergebnis |
+|---|---|---|
+| Geschützte Endpunkte verlangen Anmeldung (13 Fälle) | Jeder Endpunkt unter `/api/auth/me`, `/api/profile`, `/api/questionnaires`, `/api/matching` und `/api/secured` antwortet ohne Token mit 401 | ✅ × 13 |
+| Token mit fremdem Schlüssel | Selbst signiertes Token wird abgelehnt (401) | ✅ |
+| Abgelaufenes Token | Korrekt signiert, aber abgelaufen → 401 | ✅ |
+| Manipuliertes Token | Rolle im Payload auf „Admin“ geändert → Signatur ungültig → 401 | ✅ |
+| Registrierung kann sich keine Admin-Rolle geben | Zusätzliches Feld `roles: ["Admin"]` wird ignoriert, Konto ist „User“ | ✅ |
+| Zu schwaches Passwort | Registrierung mit 4 Zeichen → 400 | ✅ |
+| Profil immer unter eigener ID | Untergeschobene `userId` im Body überschreibt **nicht** das Unternehmensprofil | ✅ |
+| Fragebogen-Antworten pro Konto getrennt | Unternehmen sieht die Antworten der Bewerberin nicht | ✅ |
+
+### Profil (`ProfileTests`, 4)
+
+| Test | Ergebnis |
+|---|---|
+| Demo-Konto hat ein vorbereitetes Profil | ✅ |
+| Profil ohne Namen (auch nur Leerzeichen) → 400 „name ist erforderlich“ | ✅ |
+| Profil wird gespeichert, Name getrimmt, alle Felder vollständig geladen | ✅ |
+| Neues Konto hat noch kein Profil (204 ohne Inhalt) | ✅ |
+
+### Sitzungen (`SessionTests`, 3)
+
+| Test | Ergebnis |
+|---|---|
+| Refresh ohne Cookie → 401 | ✅ |
+| Nach dem Abmelden ist das Refresh-Token ungültig, auch wenn jemand das alte Cookie aufbewahrt hat | ✅ |
+| Abgelaufenes Refresh-Token → 401 | ✅ |
+
+### Matching-Randfälle (`MatchingEdgeCaseTests`, 5) und Start (`StartupTests`, 1)
+
+| Test | Ergebnis |
+|---|---|
+| Ohne Fragebogen gibt es einen verständlichen Hinweis statt Kandidaten | ✅ |
+| Bewerber können nicht mit Bewerbern matchen | ✅ |
+| Dreimal bewerten legt nur **einen** Eintrag an, die letzte Bewertung gilt | ✅ |
+| Unbekannte Jobkategorie → 404 (Lesen und Speichern) | ✅ |
+| Rückgängig für ein nie bewertetes Profil → 404 | ✅ |
+| Ohne JWT-Schlüssel mit mindestens 32 Byte startet die API nicht und nennt den Grund | ✅ |
+
+## 4. Frontend – API-Client (13)
+
+Datei: `frontend/src/api.test.js`. axios ist gemockt, damit sich jede einzelne Anfrage prüfen lässt.
+
+| Test | Ergebnis |
+|---|---|
+| Nach dem Login wird das Access-Token mitgeschickt | ✅ |
+| Bei 401 wird das Token **einmal** erneuert und die Anfrage wiederholt | ✅ |
+| Dauerhaftes 401 führt nicht zur Endlosschleife (genau 1 Refresh, 2 Anfragen) | ✅ |
+| Scheitert die Erneuerung, kommt 401 zurück, und das alte Token wird verworfen | ✅ |
+| Andere Fehler (z. B. 403) lösen keinen Refresh aus | ✅ |
+| Sitzung wird nur mit gültigem Refresh-Cookie wiederhergestellt | ✅ |
+| Abmelden verwirft das Token auch, wenn der Server nicht antwortet | ✅ |
+| Fehlermeldungen aus `{ error }`, Text und ProblemDetails, sonst „Anfrage fehlgeschlagen“ (4 Fälle) | ✅ × 4 |
+| Nicht erreichbarer Server wird mit `status: null` gekennzeichnet | ✅ |
+| Jobkategorien werden in der URL kodiert | ✅ |
+
+## 5. Frontend – Komponententests (42)
 
 Die API ist gemockt, die Komponenten laufen echt in jsdom. Bedienung wie ein Mensch über `user-event`, Abfragen bevorzugt über Rollen und Labels, also so, wie Screenreader die Seite sehen.
 
@@ -111,7 +175,7 @@ Die API ist gemockt, die Komponenten laufen echt in jsdom. Bedienung wie ein Men
 | `ProfileForm.test.jsx` | 9 | Bewerber- und Unternehmensvariante: alle Labels mit Feldern verknüpft, Auswahlgruppen über ihr Label benannt, Gehaltsspanne mit eigenen Feldnamen; leerer Name (auch nur Leerzeichen) → Fehler am Feld mit `aria-invalid`, Beschreibung und Fokus; Speichern übergibt Text-, Auswahl-, Mehrfachauswahl- und Tag-Felder; vorhandene Werte vorbelegt, Tag per „… entfernen“ löschbar | ✅ 9/9 |
 | `JobTypeSelect.test.jsx` | 4 | Überschrift je Rolle; Auswahl als `aria-pressed`; „Fragen beantworten“ übergibt die Kategorie; komplett per Tastatur bedienbar | ✅ 4/4 |
 
-## 4. End-to-End-Tests (9) mit Screenshots
+## 6. End-to-End-Tests (9) mit Screenshots
 
 Playwright startet Backend und Frontend selbst, legt eine frische Datenbank an und füllt die Fragebögen beider Demo-Konten über die API. Danach laufen die Abläufe in Edge.
 
