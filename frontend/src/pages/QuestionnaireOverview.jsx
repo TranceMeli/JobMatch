@@ -48,6 +48,16 @@ const styles = {
     lineHeight: '1.5',
     marginBottom: '16px',
   },
+  linkBtn: {
+    minHeight: '44px',
+    padding: 0,
+    border: 'none',
+    background: 'transparent',
+    color: 'var(--color-accent-hover)',
+    fontSize: 'inherit',
+    fontWeight: '600',
+    textDecoration: 'underline',
+  },
   filters: {
     display: 'flex',
     flexWrap: 'wrap',
@@ -230,6 +240,7 @@ export default function QuestionnaireOverview({
   jobType,
   onEdit,
   onBack,
+  onMirror,
 }) {
   const [questions, setQuestions] = useState([])
   const [answers, setAnswers] = useState({})
@@ -342,6 +353,14 @@ export default function QuestionnaireOverview({
         </div>
         <div style={styles.weighting}>
           Auswahlfragen bestimmen 85 % des Match-Scores, persönliche Fragen 15 %. Offene Fragen werden beim Matching übersprungen.
+          {onMirror && (
+            <>
+              {' '}
+              <button type="button" style={styles.linkBtn} onClick={onMirror}>
+                So werden die Fragen gespiegelt
+              </button>
+            </>
+          )}
         </div>
 
         {error && <div style={styles.error} role="alert">{error}</div>}

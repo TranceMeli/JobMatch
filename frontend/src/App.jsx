@@ -10,6 +10,8 @@ import Matches from './pages/Matches'
 import JobTypeSelect from './pages/JobTypeSelect'
 import QuestionnairePage from './pages/QuestionnairePage'
 import QuestionnaireOverview from './pages/QuestionnaireOverview'
+import MirrorQuestions from './pages/MirrorQuestions'
+import MatchComparison from './pages/MatchComparison'
 import {
   tryRestoreSession,
   saveProfile,
@@ -34,6 +36,7 @@ export default function App() {
   const [loading, setLoading] = useState(true)
   const [saveError, setSaveError] = useState(null)
   const [returnView, setReturnView] = useState('auth')
+  const [comparing, setComparing] = useState(null)
 
   async function loadUserData() {
     const saved = await loadProfile()
@@ -232,7 +235,20 @@ export default function App() {
           jobType={jobType}
           onEdit={() => setView('questionnaire')}
           onBack={() => setView('swipe')}
+          onMirror={() => setView('mirror')}
         />
+      )}
+
+      {view === 'mirror' && jobType && (
+        <MirrorQuestions
+          role={user?.role}
+          jobType={jobType}
+          onBack={() => setView('questionnaire-overview')}
+        />
+      )}
+
+      {view === 'compare' && comparing && (
+        <MatchComparison match={comparing} onBack={() => setView('matches')} />
       )}
 
       {view === 'swipe' && jobType && (
@@ -244,7 +260,15 @@ export default function App() {
         />
       )}
 
-      {view === 'matches' && <Matches refreshKey={matches.length} />}
+      {view === 'matches' && (
+        <Matches
+          refreshKey={matches.length}
+          onCompare={(match) => {
+            setComparing(match)
+            setView('compare')
+          }}
+        />
+      )}
 
       <Footer onShowLegal={showLegal} />
 

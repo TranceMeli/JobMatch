@@ -78,6 +78,17 @@ const styles = {
     fontSize: 'var(--text-sm)',
     color: 'var(--color-text-secondary)',
   },
+  compare: {
+    marginTop: '12px',
+    minHeight: '44px',
+    padding: '0 16px',
+    borderRadius: 'var(--radius)',
+    border: '1px solid var(--color-accent-hover)',
+    background: 'var(--color-surface)',
+    color: 'var(--color-accent-hover)',
+    fontSize: 'var(--text-base)',
+    fontWeight: '600',
+  },
   empty: {
     textAlign: 'center',
     padding: '48px 0',
@@ -95,7 +106,7 @@ const styles = {
   },
 }
 
-export default function Matches({ refreshKey = 0 }) {
+export default function Matches({ refreshKey = 0, onCompare }) {
   const [matches, setMatches] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -171,6 +182,12 @@ export default function Matches({ refreshKey = 0 }) {
               <div key={reason}>✓ {reason}</div>
             ))}
           </div>
+
+          {onCompare && (
+            <button type="button" style={styles.compare} onClick={() => onCompare(match)}>
+              Antworten Frage für Frage vergleichen
+            </button>
+          )}
 
           <div style={styles.contact}>
             <strong>Kontakt freigeschaltet:</strong>{' '}

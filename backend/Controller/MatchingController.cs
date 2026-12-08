@@ -307,6 +307,68 @@ public class MatchingController : ControllerBase
             .ToList());
     }
 
+    /// <summary>
+    /// Antworten Frage für Frage vergleichen. Aus Datenschutzgründen nur bei gegenseitigem Match:
+    /// vorher sieht niemand die einzelnen Antworten der Gegenseite.
+    /// </summary>
+    [HttpGet("compare")]
+    public async Task<IActionResult> Compare([FromQuery] string targetUserId, [FromQuery] string jobType)
+    {
+        try
+        {
+            QuestionnaireCatalog.EnsureJobType(jobType);
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { error = ex.Message });
+        }
+
+        var normalizedJobType = QuestionnaireCatalog.GetJobTypes()
+            .First(x => string.Equals(x, jobType, StringComparison.OrdinalIgnoreCase));
+
+        var mutual =
+            await _db.Interests.AnyAsync(x => x.FromUserId == UserId && x.ToUserId == targetUserId && x.JobType == normalizedJobType && x.IsPositive) &&
+            await _db.Interests.AnyAsync(x => x.FromUserId == targetUserId && x.ToUserId == UserId && x.JobType == normalizedJobType && x.IsPositive);
+
+        if (!mutual)
+            return NotFound(new { error = "Ein Vergleich ist erst nach einem gegenseitigen Match möglich." });
+
+        var own = await _db.QuestionnaireResponses.FirstOrDefaultAsync(x => x.UserId == UserId && x.JobType == normalizedJobType);
+        var other = await _db.QuestionnaireResponses.FirstOrDefaultAsync(x => x.UserId == targetUserId && x.JobType == normalizedJobType);
+
+        if (own is null || other is null)
+            return NotFound(new { error = "Für beide Seiten muss der Fragebogen beantwortet sein." });
+
+        var comparison = IsApplicant
+            ? _matchingService.Compare(own, other)
+            : _matchingService.Compare(other, own);
+
+        // Aus Sicht der aufrufenden Person: "ownAnswer" = eigene Antwort
+        var items = comparison.Items
+            .Select(x => new
+            {
+                x.Category,
+                x.Topic,
+                ownAnswer = IsApplicant ? x.ApplicantAnswer : x.CompanyAnswer,
+                otherAnswer = IsApplicant ? x.CompanyAnswer : x.ApplicantAnswer,
+                x.Status,
+                x.Weight
+            })
+            .ToList();
+
+        return Ok(new
+        {
+            jobType = normalizedJobType,
+            score = comparison.Score,
+            matching = comparison.Matching,
+            partial = comparison.Partial,
+            differing = comparison.Differing,
+            open = comparison.Open,
+            commonThemes = comparison.CommonThemes,
+            items
+        });
+    }
+
     private static MatchCandidateDto BuildCandidate(
         ApplicationUser user,
         Profile profile,

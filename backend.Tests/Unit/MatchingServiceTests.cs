@@ -127,3 +127,57 @@ public class MatchingServiceTests
         Assert.InRange(mismatch.Score, 0, 100);
     }
 }
+
+public class MatchingComparisonTests
+{
+    private readonly MatchingService _service = new();
+
+    private static QuestionnaireResponse Response(Dictionary<string, object?> answers) =>
+        new() { AnswersJson = JsonSerializer.Serialize(answers), JobType = QuestionnaireCatalog.JuniorDeveloper };
+
+    [Fact]
+    public void Vergleich_stuft_Fragen_als_passt_teilweise_weicht_ab_oder_offen_ein()
+    {
+        var applicant = Answers.Merge(Answers.ApplicantRequired(), new() { ["germanLevel"] = "B1", ["tools"] = new[] { "Git" } });
+        var company = Answers.Merge(Answers.CompanyRequired(), new() { ["germanLevel"] = "C1", ["tools"] = new[] { "Git", "Docker" } });
+
+        var comparison = _service.Compare(Response(applicant), Response(company));
+
+        string Status(string topic) => comparison.Items.Single(i => i.Topic == topic).Status;
+        Assert.Equal("match", Status("Technologien"));
+        Assert.Equal("partial", Status("Werkzeuge"));
+        Assert.Equal("mismatch", Status("Deutschniveau"));
+        Assert.Equal("open", Status("Meetings"));
+    }
+
+    [Fact]
+    public void Vergleich_zaehlt_alle_Kriterien_und_zeigt_beide_Antworten()
+    {
+        var comparison = _service.Compare(Response(Answers.ApplicantRequired()), Response(Answers.CompanyRequired()));
+
+        Assert.Equal(comparison.Items.Count, comparison.Matching + comparison.Partial + comparison.Differing + comparison.Open);
+        var focus = comparison.Items.Single(i => i.Topic == "Arbeitgeberangebot");
+        Assert.Equal("Mentoring, Gutes Team", focus.ApplicantAnswer);
+        Assert.Equal("Mentoring, Gutes Team", focus.CompanyAnswer);
+    }
+
+    [Fact]
+    public void Score_im_Vergleich_entspricht_dem_Match_Score()
+    {
+        var applicant = Response(Answers.Merge(Answers.ApplicantRequired(), Answers.ApplicantOptional()));
+        var company = Response(Answers.Merge(Answers.CompanyRequired(), Answers.CompanyOptional()));
+        var profile = new Profile { UserId = "x", Name = "T", Data = "{}" };
+
+        Assert.Equal(_service.Calculate(profile, applicant, profile, company).Score, _service.Compare(applicant, company).Score);
+    }
+
+    [Fact]
+    public void Spiegelfragen_sind_positionsgleich_in_derselben_Kategorie()
+    {
+        var pairs = QuestionnaireCatalog.GetMirrorPairs(QuestionnaireCatalog.JuniorDeveloper);
+
+        Assert.Equal(37, pairs.Count);
+        Assert.All(pairs, p => Assert.Equal(p.Applicant.Category, p.Company.Category));
+        Assert.All(pairs, p => Assert.Equal(p.Applicant.Type == "text", p.Company.Type == "text"));
+    }
+}

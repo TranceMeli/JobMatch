@@ -227,12 +227,12 @@ export default function Navbar({
 
   const items = [
     { key: 'discover', label: 'Entdecken', icon: 'style', active: view === 'swipe', onClick: onHome },
-    { key: 'matches', label: 'Matches', icon: 'handshake', active: view === 'matches', onClick: () => setView('matches'), count: matchCount },
+    { key: 'matches', label: 'Matches', icon: 'handshake', active: view === 'matches' || view === 'compare', onClick: () => setView('matches'), count: matchCount },
     {
       key: 'questions',
       label: isMobile ? 'Fragen' : 'Fragebogen',
       icon: 'checklist',
-      active: ['questionnaire', 'questionnaire-select', 'questionnaire-overview'].includes(view),
+      active: ['questionnaire', 'questionnaire-select', 'questionnaire-overview', 'mirror'].includes(view),
       onClick: onQuestions,
     },
   ]

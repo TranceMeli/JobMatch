@@ -67,6 +67,19 @@ public class QuestionnaireController : ControllerBase
         }
     }
 
+    [HttpGet("{jobType}/mirror")]
+    public IActionResult GetMirror(string jobType)
+    {
+        try
+        {
+            return Ok(QuestionnaireCatalog.GetMirrorPairs(jobType));
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { error = ex.Message });
+        }
+    }
+
     [HttpGet("{jobType}/answers")]
     public async Task<IActionResult> GetAnswers(string jobType)
     {

@@ -158,3 +158,13 @@ export function undoInterest(targetUserId, jobType) {
 export function getMatches() {
   return request('/api/matching/matches')
 }
+
+export function getMirrorQuestions(jobType) {
+  return request(`/api/questionnaires/${encodeURIComponent(jobType)}/mirror`)
+}
+
+export function getComparison(targetUserId, jobType) {
+  return request(
+    `/api/matching/compare?targetUserId=${encodeURIComponent(targetUserId)}&jobType=${encodeURIComponent(jobType)}`,
+  )
+}

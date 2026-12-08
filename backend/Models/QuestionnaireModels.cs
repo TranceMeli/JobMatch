@@ -43,3 +43,8 @@ public record MatchDto(
     IReadOnlyList<string> MatchReasons,
     string? Email,
     string? LinkedIn);
+
+public record MirrorPairDto(
+    string Category,
+    QuestionnaireQuestionDto Applicant,
+    QuestionnaireQuestionDto Company);

@@ -95,6 +95,36 @@ test('Unternehmen: Match erscheint im Kartenbereich, Kontakt wird freigeschaltet
   await shot(page, '07-matches-kontakt')
 })
 
+test('Abgleich: Antworten Frage für Frage vergleichen, nur Abweichungen filtern', async ({ page }) => {
+  await login(page, 'admin@jobmatch.com', 'Admin123!')
+  await page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('button', { name: /Matches/ }).click()
+  await page.getByRole('button', { name: 'Antworten Frage für Frage vergleichen' }).click()
+
+  await expect(page.getByRole('heading', { level: 1, name: /Dein Abgleich mit/ })).toBeVisible()
+  await expect(page.getByText(/% Match/).first()).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Technik' })).toBeVisible()
+  await shot(page, '11-abgleich', { fullPage: true })
+
+  await page.getByRole('button', { name: /Nur Abweichungen zeigen/ }).click()
+  await expect(page.getByRole('button', { name: 'Alle Fragen zeigen' })).toBeVisible()
+  await shot(page, '12-abgleich-abweichungen')
+})
+
+test('Spiegelfragen: beide Perspektiven pro Kategorie', async ({ page }) => {
+  await login(page, 'admin@jobmatch.com', 'Admin123!')
+  await page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('button', { name: /Fragebogen/ }).click()
+  await page.getByRole('button', { name: 'So werden die Fragen gespiegelt' }).click()
+
+  await expect(page.getByRole('heading', { level: 1, name: 'Spiegelfragen' })).toBeVisible()
+  await page.getByRole('button', { name: 'Ich bin Bewerber:in' }).click()
+  await expect(page.getByText('Mit welchen Technologien möchtest du gerne arbeiten?')).toBeVisible()
+  await expect(page.getByText('Welche Technologien werden in diesem Team tatsächlich eingesetzt?')).toBeVisible()
+  await shot(page, '13-spiegelfragen', { fullPage: true })
+
+  await page.getByRole('button', { name: /Persönlich \(5\)/ }).click()
+  await expect(page.getByText('5 Fragenpaare in „Persönlich“')).toBeVisible()
+})
+
 test('Fragebogen: Übersicht nach Kategorien und Schritte mit Pflichtprüfung', async ({ page }) => {
   await login(page, 'admin@jobmatch.com', 'Admin123!')
   await page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('button', { name: /Fragebogen/ }).click()

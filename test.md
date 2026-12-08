@@ -6,13 +6,13 @@
 
 | Ebene | Werkzeug | Tests | Ergebnis | Dauer |
 |---|---|---:|---|---:|
-| Backend – Unit | xUnit | 24 | ✅ alle bestanden | < 1 s |
-| Backend – Integration (echte API, SQLite) | xUnit + `WebApplicationFactory` | 15 | ✅ alle bestanden | ≈ 3 s |
+| Backend – Unit | xUnit | 28 | ✅ alle bestanden | < 1 s |
+| Backend – Integration (echte API, SQLite) | xUnit + `WebApplicationFactory` | 20 | ✅ alle bestanden | ≈ 3 s |
 | Backend – Sicherheit (echte API, SQLite) | xUnit + `WebApplicationFactory` | 33 | ✅ alle bestanden | ≈ 2 s |
-| Frontend – Komponenten | Vitest + React Testing Library (jsdom) | 42 | ✅ alle bestanden | ≈ 8 s |
-| Frontend – API-Client (`api.js`) | Vitest, axios gemockt | 13 | ✅ alle bestanden | < 1 s |
-| End-to-End (echter Browser) | Playwright + Microsoft Edge | 9 | ✅ alle bestanden | ≈ 30 s |
-| **Gesamt** | | **136** | **✅ 136 / 136** | |
+| Frontend – Komponenten | Vitest + React Testing Library (jsdom) | 49 | ✅ alle bestanden | ≈ 8 s |
+| Frontend – API-Client (`api.js`) | Vitest, axios gemockt | 15 | ✅ alle bestanden | < 1 s |
+| End-to-End (echter Browser) | Playwright + Microsoft Edge | 11 | ✅ alle bestanden | ≈ 30 s |
+| **Gesamt** | | **156** | **✅ 156 / 156** | |
 | Statische Prüfung | ESLint (`npm run lint`) | – | ✅ 0 Fehler, 0 Warnungen | ≈ 3 s |
 
 Alle Tests laufen mit **eigenen, temporären Datenbanken**. Die lokale `backend/jobmatch.db` wird nicht verändert.
@@ -37,7 +37,7 @@ Die End-to-End-Tests nutzen das installierte Microsoft Edge (`channel: 'msedge'`
 
 ---
 
-## 1. Backend – Unit-Tests (24)
+## 1. Backend – Unit-Tests (28)
 
 Projekt: `backend.Tests/Unit`
 
@@ -55,6 +55,15 @@ Projekt: `backend.Tests/Unit`
 | Gemeinsame Themen in Freitexten erscheinen als Begründung | „Ihr legt beide Wert auf …“, höchstens 3 Gründe | ✅ |
 | Freitexte ohne gemeinsame Themen senken den Score | 15-%-Anteil wirkt | ✅ |
 | Score bleibt zwischen 0 und 100 | Grenzwerte | ✅ |
+
+### Abgleich und Spiegelfragen (`MatchingComparisonTests`, 4)
+
+| Test | Prüft | Ergebnis |
+|---|---|---|
+| Einstufung passt / teilweise / weicht ab / offen | Technologien, Werkzeuge, Deutschniveau, Meetings im Vergleich | ✅ |
+| Zählung und beide Antworten | Summe der Stufen = Anzahl der Kriterien, Antworten beider Seiten lesbar | ✅ |
+| Score im Vergleich = Match-Score | beide Wege liefern dieselbe Zahl | ✅ |
+| Spiegelfragen positionsgleich | 37 Paare, gleiche Kategorie, Freitext nur gegen Freitext | ✅ |
 
 ### Themenerkennung in Freitexten (`TextThemesTests`, 5)
 
@@ -79,7 +88,7 @@ Projekt: `backend.Tests/Unit`
 | Keine sensiblen Fragen nach Art. 9 DSGVO (Alter, Religion, Gesundheit …) | ✅ |
 | Unbekannte Jobkategorie wird abgelehnt | ✅ |
 
-## 2. Backend – Integrationstests (15)
+## 2. Backend – Integrationstests (20)
 
 Projekt: `backend.Tests/Integration`. Die echte API läuft im Speicher mit eigener SQLite-Datei und Test-Schlüssel.
 
@@ -98,6 +107,10 @@ Projekt: `backend.Tests/Integration`. Die echte API läuft im Speicher mit eigen
 | Gültige Antworten speichern und laden | Werte kommen unverändert zurück | ✅ |
 | Swipe, Rückgängig und Match | Score und Gründe; Passen → Rückgängig (204) → Karte wieder da; beide Interesse → Match mit freigeschalteter E-Mail; Rückgängig nach Match → 409 | ✅ |
 | Interesse am eigenen Profil | 400 | ✅ |
+| Spiegelfragen liefern 37 Paare in 7 Kategorien | beide Formulierungen unterschiedlich, gleiche Kategorie | ✅ |
+| Spiegelfragen ohne Anmeldung / unbekannte Jobkategorie | 401 / 404 | ✅ ✅ |
+| Vergleich Frage für Frage nur nach gegenseitigem Match | ohne Match und bei einseitigem Interesse 404, danach lesbar aus eigener Sicht (eigene und fremde Antwort vertauscht), gleicher Score auf beiden Seiten | ✅ |
+| Vergleich ohne Anmeldung | 401 | ✅ |
 
 ## 3. Backend – Sicherheitstests (33)
 
@@ -144,7 +157,7 @@ Datei: `backend.Tests/Integration/SecurityTests.cs`. Jede Testklasse bekommt ein
 | Rückgängig für ein nie bewertetes Profil → 404 | ✅ |
 | Ohne JWT-Schlüssel mit mindestens 32 Byte startet die API nicht und nennt den Grund | ✅ |
 
-## 4. Frontend – API-Client (13)
+## 4. Frontend – API-Client (15)
 
 Datei: `frontend/src/api.test.js`. axios ist gemockt, damit sich jede einzelne Anfrage prüfen lässt.
 
@@ -161,7 +174,7 @@ Datei: `frontend/src/api.test.js`. axios ist gemockt, damit sich jede einzelne A
 | Nicht erreichbarer Server wird mit `status: null` gekennzeichnet | ✅ |
 | Jobkategorien werden in der URL kodiert | ✅ |
 
-## 5. Frontend – Komponententests (42)
+## 5. Frontend – Komponententests (49)
 
 Die API ist gemockt, die Komponenten laufen echt in jsdom. Bedienung wie ein Mensch über `user-event`, Abfragen bevorzugt über Rollen und Labels, also so, wie Screenreader die Seite sehen.
 
@@ -173,9 +186,10 @@ Die API ist gemockt, die Komponenten laufen echt in jsdom. Bedienung wie ein Men
 | `SwipeScreen.test.jsx` | 5 | Karte mit Score und Position; ohne Profile keine Aktionen; Ladefehler als Hinweis; Pfeil links → Passen → Rückgängig; Match im Kartenbereich mit Fokus, ohne Rückgängig | ✅ 5/5 |
 | `LegalPage.test.jsx` | 3 | Datenschutz nennt Cookie, Matching und Rechte; Impressum nach § 5 DDG; „Zurück“ | ✅ 3/3 |
 | `ProfileForm.test.jsx` | 9 | Bewerber- und Unternehmensvariante: alle Labels mit Feldern verknüpft, Auswahlgruppen über ihr Label benannt, Gehaltsspanne mit eigenen Feldnamen; leerer Name (auch nur Leerzeichen) → Fehler am Feld mit `aria-invalid`, Beschreibung und Fokus; Speichern übergibt Text-, Auswahl-, Mehrfachauswahl- und Tag-Felder; vorhandene Werte vorbelegt, Tag per „… entfernen“ löschbar | ✅ 9/9 |
+| `MirrorAndComparison.test.jsx` | 7 | Spiegelfragen: eigene Frage neben Gegenfrage, Pflichtfrage markiert, Perspektive und Kategorie wechseln, Ladefehler; Abgleich: Score, beide Antworten, Status mit Text statt nur Farbe, Filter „Nur Abweichungen“, Fehlermeldung ohne Match, „Zurück“ | ✅ 7/7 |
 | `JobTypeSelect.test.jsx` | 4 | Überschrift je Rolle; Auswahl als `aria-pressed`; „Fragen beantworten“ übergibt die Kategorie; komplett per Tastatur bedienbar | ✅ 4/4 |
 
-## 6. End-to-End-Tests (9) mit Screenshots
+## 6. End-to-End-Tests (11) mit Screenshots
 
 Playwright startet Backend und Frontend selbst, legt eine frische Datenbank an und füllt die Fragebögen beider Demo-Konten über die API. Danach laufen die Abläufe in Edge.
 
@@ -189,7 +203,9 @@ Playwright startet Backend und Frontend selbst, legt eine frische Datenbank an u
 | 5 | Bewerberin: Karte, Passen per Pfeiltaste, Rückgängig, Interesse zeigen | ✅ |
 | 6 | Unternehmen: Match im Kartenbereich, Kontakt freigeschaltet | ✅ |
 | 7 | Fragebogen: Übersicht nach Kategorien, Schritte, Pflichtprüfung | ✅ |
-| 8 | Handy: Tab-Leiste, kein waagerechtes Scrollen, Fußleiste frei | ✅ |
+| 8 | Abgleich: Antworten Frage für Frage, nur Abweichungen filtern | ✅ |
+| 9 | Spiegelfragen: beide Perspektiven pro Kategorie | ✅ |
+| 10 | Handy: Tab-Leiste, kein waagerechtes Scrollen, Fußleiste frei | ✅ |
 
 ### Login mit falschem Passwort
 Die Fehlermeldung steht am Passwortfeld, nennt eine Lösung, und der Fokus springt dorthin.
@@ -234,6 +250,16 @@ Ohne weitere Profile werden die Aktionen ausgeblendet. „Rückgängig“ holt d
 ### Pflichtfrage blockiert „Weiter“
 
 ![Pflichtfrage](docs/test-screenshots/10-pflichtfrage.png)
+
+### Abgleich Frage für Frage
+Nach einem gegenseitigen Match zeigt JobMatch jedes Fragenpaar mit beiden Antworten und dem Ergebnis (Text und Symbol, nicht nur Farbe). Vorher sind die Antworten der Gegenseite nicht abrufbar.
+
+![Abgleich](docs/test-screenshots/11-abgleich.png)
+
+### Spiegelfragen
+Jede Frage steht mit ihrer Gegenfrage nebeneinander, wählbar aus Sicht von Bewerber:in oder Unternehmen.
+
+![Spiegelfragen](docs/test-screenshots/13-spiegelfragen.png)
 
 ### Handyansicht mit Tab-Leiste
 

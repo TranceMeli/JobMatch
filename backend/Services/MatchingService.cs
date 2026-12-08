@@ -26,53 +26,7 @@ public sealed class MatchingService
         var a = Parse(applicantResponse.AnswersJson);
         var c = Parse(companyResponse.AnswersJson);
 
-        // Relative Gewichte; null-Werte (unbeantwortet) zählen nicht mit
-        var criteria = new List<Criterion>
-        {
-            // Technik
-            new("Technologien", 17, Jaccard(a, c, "technologies")),
-            new("Entwicklungsbereiche", 13, Jaccard(a, c, "developmentFocus")),
-            new("Werkzeuge", 4, Coverage(a, c, "tools")),
-            new("Arbeitsweisen", 3, Coverage(a, c, "methods")),
-            new("Code-Qualität", 3, ScaleCloseness(a, c, "codeQuality")),
-            new("Features und Wartung", 3, ScaleCloseness(a, c, "featureVsMaintenance")),
-            new("KI-Tools", 2, AiTools(a, c)),
-
-            // Zusammenarbeit
-            new("Teamarbeit", 8, Exact(a, c, "teamStyle")),
-            new("Eigenverantwortung", 8, ScaleCloseness(a, c, "autonomy")),
-            new("Sprachen", 5, Coverage(a, c, "workLanguages")),
-            new("Feedback", 4, CompanyAtMost(a, c, "feedbackFrequency", O.FeedbackFrequency)),
-            new("Pair Programming", 3, ScaleCloseness(a, c, "pairProgramming")),
-            new("Kommunikation", 3, ScaleCloseness(a, c, "communicationStyle")),
-            new("Meetings", 2, CompanyAtMost(a, c, "meetings", O.Meetings)),
-            new("Teamgröße", 2, OrdinalCloseness(a, c, "teamSize", O.TeamSizes)),
-
-            // Lernen und Entwicklung
-            new("Einarbeitung", 8, ScaleCloseness(a, c, "onboarding")),
-            new("Buddy", 3, ImportanceVsYesNo(a, c, "buddy")),
-            new("Lernstil", 3, Overlap(a, c, "learningStyle")),
-            new("Weiterbildungsbudget", 3, ImportanceVsYesNo(a, c, "learningBudget")),
-            new("Entwicklungsmöglichkeiten", 9, Jaccard(a, c, "careerDirection", "careerSupport")),
-
-            // Rahmenbedingungen
-            new("Arbeitsmodell", 13, WorkModel(a, c)),
-            new("Bürotage", 6, CompanyAtMost(a, c, "officeDays", O.OfficeDays)),
-            new("Wochenstunden", 6, OrdinalCloseness(a, c, "hoursPerWeek", O.Hours)),
-            new("Startzeitpunkt", 4, OrdinalCloseness(a, c, "startDate", O.StartDates)),
-            new("Planbare Arbeitszeiten", 4, ImportanceVsLevel(a, c, "overtime", O.Overtime)),
-            new("Deutschniveau", 5, ApplicantAtLeast(a, c, "germanLevel", O.GermanLevels)),
-
-            // Werte
-            new("Arbeitgeberangebot", 9, Jaccard(a, c, "priorities", "offers")),
-            new("Hierarchien", 3, ImportanceVsLevel(a, c, "hierarchy", O.Hierarchy)),
-            new("Branche", 3, ContainsSingle(a, c, "industries")),
-            new("Gesellschaftlicher Nutzen", 2, CompanyAtLeastScale(a, c, "socialImpact")),
-
-            // Bewerbungsprozess
-            new("Auswahlprozess", 2, Coverage(a, c, "interviewFormat", applicantIsReference: false)),
-            new("Prozessdauer", 2, CompanyAtMost(a, c, "processDuration", O.ProcessDuration)),
-        };
+        var criteria = BuildCriteria(a, c);
 
         var answered = criteria.Where(x => x.Value is not null).ToList();
         var choiceValue = answered.Count == 0
@@ -110,6 +64,92 @@ public sealed class MatchingService
         }
 
         return new MatchResult(score, reasons);
+    }
+
+    private static List<Criterion> BuildCriteria(Dictionary<string, JsonElement> a, Dictionary<string, JsonElement> c)
+    {
+        // Relative Gewichte; null-Werte (unbeantwortet) zählen nicht mit
+        return
+        [
+            new("Technologien", 17, Jaccard(a, c, "technologies"), QuestionnaireCatalog.Categories.Tech, "technologies", "technologies"),
+            new("Entwicklungsbereiche", 13, Jaccard(a, c, "developmentFocus"), QuestionnaireCatalog.Categories.Tech, "developmentFocus", "developmentFocus"),
+            new("Werkzeuge", 4, Coverage(a, c, "tools"), QuestionnaireCatalog.Categories.Tech, "tools", "tools"),
+            new("Arbeitsweisen", 3, Coverage(a, c, "methods"), QuestionnaireCatalog.Categories.Tech, "methods", "methods"),
+            new("Code-Qualität", 3, ScaleCloseness(a, c, "codeQuality"), QuestionnaireCatalog.Categories.Tech, "codeQuality", "codeQuality"),
+            new("Features und Wartung", 3, ScaleCloseness(a, c, "featureVsMaintenance"), QuestionnaireCatalog.Categories.Tech, "featureVsMaintenance", "featureVsMaintenance"),
+            new("KI-Tools", 2, AiTools(a, c), QuestionnaireCatalog.Categories.Tech, "aiTools", "aiTools"),
+            new("Teamarbeit", 8, Exact(a, c, "teamStyle"), QuestionnaireCatalog.Categories.Collaboration, "teamStyle", "teamStyle"),
+            new("Eigenverantwortung", 8, ScaleCloseness(a, c, "autonomy"), QuestionnaireCatalog.Categories.Collaboration, "autonomy", "autonomy"),
+            new("Sprachen", 5, Coverage(a, c, "workLanguages"), QuestionnaireCatalog.Categories.Collaboration, "workLanguages", "workLanguages"),
+            new("Feedback", 4, CompanyAtMost(a, c, "feedbackFrequency", O.FeedbackFrequency), QuestionnaireCatalog.Categories.Collaboration, "feedbackFrequency", "feedbackFrequency"),
+            new("Pair Programming", 3, ScaleCloseness(a, c, "pairProgramming"), QuestionnaireCatalog.Categories.Collaboration, "pairProgramming", "pairProgramming"),
+            new("Kommunikation", 3, ScaleCloseness(a, c, "communicationStyle"), QuestionnaireCatalog.Categories.Collaboration, "communicationStyle", "communicationStyle"),
+            new("Meetings", 2, CompanyAtMost(a, c, "meetings", O.Meetings), QuestionnaireCatalog.Categories.Collaboration, "meetings", "meetings"),
+            new("Teamgröße", 2, OrdinalCloseness(a, c, "teamSize", O.TeamSizes), QuestionnaireCatalog.Categories.Collaboration, "teamSize", "teamSize"),
+            new("Einarbeitung", 8, ScaleCloseness(a, c, "onboarding"), QuestionnaireCatalog.Categories.Learning, "onboarding", "onboarding"),
+            new("Buddy", 3, ImportanceVsYesNo(a, c, "buddy"), QuestionnaireCatalog.Categories.Learning, "buddy", "buddy"),
+            new("Lernstil", 3, Overlap(a, c, "learningStyle"), QuestionnaireCatalog.Categories.Learning, "learningStyle", "learningStyle"),
+            new("Weiterbildungsbudget", 3, ImportanceVsYesNo(a, c, "learningBudget"), QuestionnaireCatalog.Categories.Learning, "learningBudget", "learningBudget"),
+            new("Entwicklungsmöglichkeiten", 9, Jaccard(a, c, "careerDirection", "careerSupport"), QuestionnaireCatalog.Categories.Learning, "careerDirection", "careerSupport"),
+            new("Arbeitsmodell", 13, WorkModel(a, c), QuestionnaireCatalog.Categories.Conditions, "workModel", "workModel"),
+            new("Bürotage", 6, CompanyAtMost(a, c, "officeDays", O.OfficeDays), QuestionnaireCatalog.Categories.Conditions, "officeDays", "officeDays"),
+            new("Wochenstunden", 6, OrdinalCloseness(a, c, "hoursPerWeek", O.Hours), QuestionnaireCatalog.Categories.Conditions, "hoursPerWeek", "hoursPerWeek"),
+            new("Startzeitpunkt", 4, OrdinalCloseness(a, c, "startDate", O.StartDates), QuestionnaireCatalog.Categories.Conditions, "startDate", "startDate"),
+            new("Planbare Arbeitszeiten", 4, ImportanceVsLevel(a, c, "overtime", O.Overtime), QuestionnaireCatalog.Categories.Conditions, "overtime", "overtime"),
+            new("Deutschniveau", 5, ApplicantAtLeast(a, c, "germanLevel", O.GermanLevels), QuestionnaireCatalog.Categories.Conditions, "germanLevel", "germanLevel"),
+            new("Arbeitgeberangebot", 9, Jaccard(a, c, "priorities", "offers"), QuestionnaireCatalog.Categories.Values, "priorities", "offers"),
+            new("Hierarchien", 3, ImportanceVsLevel(a, c, "hierarchy", O.Hierarchy), QuestionnaireCatalog.Categories.Values, "hierarchy", "hierarchy"),
+            new("Branche", 3, ContainsSingle(a, c, "industries"), QuestionnaireCatalog.Categories.Values, "industries", "industries"),
+            new("Gesellschaftlicher Nutzen", 2, CompanyAtLeastScale(a, c, "socialImpact"), QuestionnaireCatalog.Categories.Values, "socialImpact", "socialImpact"),
+            new("Auswahlprozess", 2, Coverage(a, c, "interviewFormat", applicantIsReference: false), QuestionnaireCatalog.Categories.Hiring, "interviewFormat", "interviewFormat"),
+            new("Prozessdauer", 2, CompanyAtMost(a, c, "processDuration", O.ProcessDuration), QuestionnaireCatalog.Categories.Hiring, "processDuration", "processDuration"),
+        ];
+    }
+
+    /// <summary>Zeigt Frage für Frage, wie die Antworten beider Seiten zusammenpassen.</summary>
+    public MatchComparison Compare(QuestionnaireResponse applicantResponse, QuestionnaireResponse companyResponse)
+    {
+        var a = Parse(applicantResponse.AnswersJson);
+        var c = Parse(companyResponse.AnswersJson);
+        var score = Calculate(new Profile(), applicantResponse, new Profile(), companyResponse).Score;
+
+        var items = BuildCriteria(a, c)
+            .Select(x => new ComparisonItem(
+                x.Category,
+                x.Label,
+                FormatAnswer(a, x.ApplicantKey),
+                FormatAnswer(c, x.CompanyKey),
+                x.Value switch { null => "open", >= 0.75 => "match", >= 0.4 => "partial", _ => "mismatch" },
+                x.Weight))
+            .ToList();
+
+        var applicantThemes = TextThemes.Detect(PersonalApplicantKeys.Select(k => GetString(a, k)));
+        var companyThemes = TextThemes.Detect(PersonalCompanyKeys.Select(k => GetString(c, k)));
+        var common = applicantThemes.Intersect(companyThemes).ToList();
+
+        return new MatchComparison(
+            score,
+            items.Count(x => x.Status == "match"),
+            items.Count(x => x.Status == "partial"),
+            items.Count(x => x.Status == "mismatch"),
+            items.Count(x => x.Status == "open"),
+            items,
+            common);
+    }
+
+    private static string? FormatAnswer(Dictionary<string, JsonElement> source, string key)
+    {
+        if (!source.TryGetValue(key, out var element)) return null;
+
+        return element.ValueKind switch
+        {
+            JsonValueKind.Array => element.GetArrayLength() == 0
+                ? null
+                : string.Join(", ", element.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString())),
+            JsonValueKind.Number => $"{element.GetRawText()} von 5",
+            JsonValueKind.String => string.IsNullOrWhiteSpace(element.GetString()) ? null : element.GetString(),
+            _ => null
+        };
     }
 
     private static string ReasonText(string label) => label switch
@@ -338,4 +378,21 @@ public sealed class MatchingService
 
 public sealed record MatchResult(int Score, IReadOnlyList<string> Reasons);
 
-public sealed record Criterion(string Label, int Weight, double? Value);
+public sealed record Criterion(string Label, int Weight, double? Value, string Category, string ApplicantKey, string CompanyKey);
+
+public sealed record ComparisonItem(
+    string Category,
+    string Topic,
+    string? ApplicantAnswer,
+    string? CompanyAnswer,
+    string Status,
+    int Weight);
+
+public sealed record MatchComparison(
+    int Score,
+    int Matching,
+    int Partial,
+    int Differing,
+    int Open,
+    IReadOnlyList<ComparisonItem> Items,
+    IReadOnlyList<string> CommonThemes);

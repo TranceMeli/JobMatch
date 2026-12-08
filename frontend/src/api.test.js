@@ -137,3 +137,23 @@ describe('api.js – Fehlermeldungen', () => {
     expect(http.request.mock.calls[0][0].url).toBe('/api/questionnaires/Junior%20Developer')
   })
 })
+
+describe('api.js – Spiegelfragen und Abgleich', () => {
+  beforeEach(() => http.request.mockReset())
+
+  it('lädt die Spiegelfragen der Jobkategorie', async () => {
+    http.request.mockResolvedValueOnce({ data: [] })
+
+    await api.getMirrorQuestions('Junior Developer')
+
+    expect(http.request.mock.calls[0][0].url).toBe('/api/questionnaires/Junior%20Developer/mirror')
+  })
+
+  it('kodiert Ziel und Jobkategorie beim Abgleich', async () => {
+    http.request.mockResolvedValueOnce({ data: {} })
+
+    await api.getComparison('a b', 'Junior Developer')
+
+    expect(http.request.mock.calls[0][0].url).toBe('/api/matching/compare?targetUserId=a%20b&jobType=Junior%20Developer')
+  })
+})

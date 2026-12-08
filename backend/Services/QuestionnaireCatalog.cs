@@ -185,6 +185,25 @@ public static class QuestionnaireCatalog
         return applicant ? ApplicantQuestions : CompanyQuestions;
     }
 
+    /// <summary>
+    /// Die beiden Fragenlisten sind positionsgleich aufgebaut: Frage n der Bewerber:innen
+    /// ist die Spiegelfrage zu Frage n des Unternehmens (auch bei unterschiedlichem Schlüssel).
+    /// </summary>
+    public static IReadOnlyList<MirrorPairDto> GetMirrorPairs(string jobType)
+    {
+        EnsureJobType(jobType);
+
+        return ApplicantQuestions
+            .Select((a, i) => new MirrorPairDto(
+                a.Category,
+                ToDto(a),
+                ToDto(CompanyQuestions[i])))
+            .ToList();
+    }
+
+    private static QuestionnaireQuestionDto ToDto(QuestionDefinition q) =>
+        new(q.Key, q.Text, q.Type, q.Options, q.Required, q.Category, q.ScaleMin, q.ScaleMax);
+
     public static void EnsureJobType(string jobType)
     {
         if (!JobTypes.Contains(jobType, StringComparer.OrdinalIgnoreCase))
