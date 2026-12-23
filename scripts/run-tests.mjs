@@ -37,14 +37,17 @@ function run(label, command, { cwd = ROOT, env = {}, save } = {}) {
 const out = (file) => `"${path.join(RESULTS, file)}"`
 
 async function frontend() {
-  const [lint, tests] = await Promise.all([
+  const [lint, tests, secrets] = await Promise.all([
     run('ESLint', `npx eslint . -f json -o ${out('eslint.json')}`, { cwd: FRONTEND }),
     run('Vitest', `npx vitest run --reporter=default --reporter=json --outputFile.json=${out('vitest.json')}`, { cwd: FRONTEND }),
+    // Erst bauen, dann den Build zusammen mit Dateien und Git-Historie durchsuchen
+    run('Frontend-Build', 'npx vite build --outDir ../artifacts/frontend --emptyOutDir', { cwd: FRONTEND })
+      .then((built) => built && run('Secret-Scan', 'node scripts/secret-scan.mjs')),
     // Funde lassen den Schritt nicht scheitern – darüber entscheidet das Quality Gate im Dashboard
     run('npm audit (ausgeliefert)', 'npm audit --omit=dev --json', { cwd: FRONTEND, save: 'npm-prod.json' }),
     run('npm audit (alles)', 'npm audit --json', { cwd: FRONTEND, save: 'npm-all.json' }),
   ])
-  return lint && tests
+  return lint && tests && secrets
 }
 
 const BUILD = '--artifacts-path artifacts' // eigener Ordner: ein laufender Dev-Server sperrt sonst die DLLs
@@ -73,7 +76,7 @@ function e2e() {
 
 // Alte Ergebnisse entfernen, damit ein abgebrochener Lauf nicht mit alten Zahlen grün aussieht
 const FILES = {
-  frontend: ['eslint.json', 'vitest.json', 'npm-prod.json', 'npm-all.json'],
+  frontend: ['eslint.json', 'vitest.json', 'npm-prod.json', 'npm-all.json', 'secrets.json'],
   backend: ['backend.trx', 'nuget.json'],
   e2e: ['e2e.json'],
 }

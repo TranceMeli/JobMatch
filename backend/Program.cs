@@ -4,10 +4,13 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using RefreshTokens.Api.Auth;
+using RefreshTokens.Api.Controllers;
 using RefreshTokens.Api.Data;
 using RefreshTokens.Api.Entities;
 using RefreshTokens.Api.Services;
+using System.Globalization;
 using System.Text;
+using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -69,6 +72,29 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 
 builder.Services.AddAuthorization();
 
+// Bremst das Durchprobieren von Passwörtern: begrenzte Versuche pro IP-Adresse und Endpunkt.
+// Hinter einem Reverse Proxy zusätzlich ForwardedHeaders mit bekannten Proxys konfigurieren,
+// sonst teilen sich alle Nutzer die Adresse des Proxys. X-Forwarded-For wird hier bewusst nicht ausgewertet.
+var authAttempts = builder.Configuration.GetValue("RateLimiting:AuthAttempts", 10);
+var authWindow = TimeSpan.FromSeconds(builder.Configuration.GetValue("RateLimiting:AuthWindowSeconds", 60));
+
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy(AuthController.RateLimitPolicy, context => RateLimitPartition.GetFixedWindowLimiter(
+        $"{context.Connection.RemoteIpAddress}|{context.Request.Path.Value?.ToLowerInvariant()}",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = authAttempts, Window = authWindow, QueueLimit = 0 }));
+
+    options.OnRejected = async (context, cancellationToken) =>
+    {
+        var wait = context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter) ? retryAfter : authWindow;
+        var seconds = Math.Max(1, (int)Math.Ceiling(wait.TotalSeconds));
+        context.HttpContext.Response.Headers.RetryAfter = seconds.ToString(CultureInfo.InvariantCulture);
+        await context.HttpContext.Response.WriteAsJsonAsync(
+            new { error = $"Zu viele Versuche. Warte {seconds} Sekunden und versuche es dann erneut." }, cancellationToken);
+    };
+});
+
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
 {
@@ -103,7 +129,8 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
-app.UseCors();
+app.UseCors(); // vor dem Rate-Limit, damit der Browser auch die 429-Antwort lesen darf
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();

@@ -58,6 +58,17 @@ describe('AuthForm', () => {
     expect(await screen.findByText(/Server ist nicht erreichbar/)).toBeInTheDocument()
   })
 
+  it('nennt nach zu vielen Versuchen die Wartezeit', async () => {
+    login.mockRejectedValue(Object.assign(new Error('Zu viele Versuche. Warte 42 Sekunden und versuche es dann erneut.'), { status: 429 }))
+    render(<AuthForm onAuthenticated={vi.fn()} />)
+
+    await userEvent.type(screen.getByLabelText('E-Mail'), 'user@jobmatch.com')
+    await userEvent.type(screen.getByLabelText('Passwort'), 'falsch12345{Enter}')
+
+    expect(await screen.findByText(/Warte 42 Sekunden/)).toBeInTheDocument()
+    expect(screen.getByLabelText('Passwort')).toHaveAttribute('aria-invalid', 'true')
+  })
+
   it('übergibt die Sitzung nach erfolgreichem Login', async () => {
     const session = { userId: '1', roles: ['User'] }
     login.mockResolvedValue(session)

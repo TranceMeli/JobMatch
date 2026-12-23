@@ -3,6 +3,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using RefreshTokens.Api.Auth;
@@ -16,6 +17,8 @@ namespace RefreshTokens.Api.Controllers;
 [Route("api/auth")]
 public class AuthController : ControllerBase
 {
+    public const string RateLimitPolicy = "auth";
+
     private readonly AppDbContext _db;
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly ITokenService _tokenService;
@@ -34,6 +37,7 @@ public class AuthController : ControllerBase
     }
 
     [HttpPost("register")]
+    [EnableRateLimiting(RateLimitPolicy)]
     public async Task<IActionResult> Register(RegisterRequest request)
     {
         if (await _userManager.FindByEmailAsync(request.Email) is not null)
@@ -60,6 +64,7 @@ public class AuthController : ControllerBase
     }
 
     [HttpPost("login")]
+    [EnableRateLimiting(RateLimitPolicy)]
     public async Task<IActionResult> Login(LoginRequest request)
     {
         var user = await _userManager.FindByEmailAsync(request.Email);

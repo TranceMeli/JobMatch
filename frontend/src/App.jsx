@@ -39,13 +39,17 @@ export default function App() {
   const [comparing, setComparing] = useState(null)
 
   async function loadUserData() {
-    const saved = await loadProfile()
+    // Die API liefert bei neuen Konten eine leere Antwort statt eines Fehlers
+    const saved = (await loadProfile()) || null
     setProfile(saved)
 
     const questionnaires = await getMyQuestionnaires()
+    if (questionnaires?.length > 0) setJobType(questionnaires[0].jobType)
 
-    if (questionnaires?.length > 0) {
-      setJobType(questionnaires[0].jobType)
+    // Ohne Profil gibt es keine Vorschläge, deshalb kommt es vor dem Fragebogen
+    if (!saved) {
+      setView('profile-form')
+    } else if (questionnaires?.length > 0) {
       setView('swipe')
     } else {
       setView('questionnaire-select')
@@ -183,7 +187,7 @@ export default function App() {
         />
       )}
 
-      {view === 'profile-form' && (
+      {(view === 'profile-form' || (view === 'profile-card' && !profile)) && (
         <ProfileForm
           role={user?.role}
           onSubmit={onSubmitProfile}

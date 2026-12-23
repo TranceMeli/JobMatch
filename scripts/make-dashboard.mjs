@@ -11,7 +11,7 @@ const RESULTS = path.join(ROOT, 'TestResults')
 const LCP_BUDGET = 2500
 const CLS_BUDGET = 0.1
 
-const SECURITY_CLASSES = ['SecurityTests', 'ProfileTests', 'SessionTests', 'MatchingEdgeCaseTests', 'StartupTests']
+const SECURITY_CLASSES = ['SecurityTests', 'ProfileTests', 'SessionTests', 'MatchingEdgeCaseTests', 'StartupTests', 'RateLimitTests']
 
 // ---- Einlesen: fehlt eine Datei oder ist sie unlesbar, gilt der Teil als „nicht gelaufen“ ----
 
@@ -127,6 +127,13 @@ function lintGate() {
   return { ...base, status: errors ? 'red' : warnings ? 'yellow' : 'green', result: `${errors} Fehler, ${warnings} Warnungen` }
 }
 
+function secretGate() {
+  const base = { area: 'Geheimnisse', criterion: 'Keine Schlüssel oder Tokens in Dateien, Git-Historie und Build' }
+  const findings = readJson('secrets.json')?.findings
+  if (!findings) return { ...base, ...NOT_RUN }
+  return { ...base, status: findings.length ? 'red' : 'green', result: `${findings.length} Funde` }
+}
+
 function a11yGate() {
   const gate = testGate('Barrierefreiheit', 'WCAG 2.2 AA: axe ohne Verstöße auf allen geprüften Ansichten', e2e)
   const views = annotations.filter((a) => a.type === 'axe')
@@ -172,11 +179,12 @@ const gates = [
   lintGate(),
   testGate('Backend Unit', 'Alle Tests bestanden', backend),
   testGate('Backend Integration', 'Alle Tests bestanden', backend),
-  testGate('Sicherheit', 'Zugriffsschutz, Tokens und Profile: alle Tests bestanden', backend),
+  testGate('Sicherheit', 'Zugriffsschutz, Tokens, Rate-Limit und Profile: alle Tests bestanden', backend),
   testGate('Frontend', 'Alle Tests bestanden', frontend),
   testGate('End-to-End', 'Alle Nutzerwege bestanden, keiner übersprungen', e2e),
   a11yGate(),
   speedGate(),
+  secretGate(),
   ...dependencyGates(),
 ]
 

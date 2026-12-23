@@ -24,11 +24,13 @@ env:
 jobs:
   # Schnelle Prüfungen zuerst, beide parallel
   frontend:
-    name: Frontend (Lint, Komponenten, npm-Scan)
+    name: Frontend (Lint, Komponenten, Build, npm- und Secret-Scan)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # der Secret-Scan durchsucht die gesamte Historie
       - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}

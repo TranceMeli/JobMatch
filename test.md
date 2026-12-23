@@ -8,14 +8,15 @@
 |---|---|---:|---|---:|
 | Backend – Unit | xUnit | 28 | ✅ alle bestanden | < 1 s |
 | Backend – Integration (echte API, SQLite) | xUnit + `WebApplicationFactory` | 20 | ✅ alle bestanden | ≈ 3 s |
-| Backend – Sicherheit (echte API, SQLite) | xUnit + `WebApplicationFactory` | 33 | ✅ alle bestanden | ≈ 2 s |
-| Frontend – Komponenten | Vitest + React Testing Library (jsdom) | 49 | ✅ alle bestanden | ≈ 8 s |
+| Backend – Sicherheit (echte API, SQLite) | xUnit + `WebApplicationFactory` | 39 | ✅ alle bestanden | ≈ 2 s |
+| Frontend – Komponenten | Vitest + React Testing Library (jsdom) | 55 | ✅ alle bestanden | ≈ 8 s |
 | Frontend – API-Client (`api.js`) | Vitest, axios gemockt | 15 | ✅ alle bestanden | < 1 s |
-| End-to-End (echter Browser) | Playwright + Microsoft Edge | 11 | ✅ alle bestanden | ≈ 40 s |
-| Barrierefreiheit (WCAG 2.2 AA) | axe-core in Playwright | 3 | ✅ 0 Verstöße auf 10 Ansichten | ≈ 20 s |
-| Ladezeit (Core Web Vitals) | Playwright, gedrosselt | 1 | ✅ LCP 2,20 s, CLS 0 | ≈ 15 s |
-| **Gesamt** | | **160** | **✅ 160 / 160** | |
+| End-to-End (echter Browser) | Playwright + Microsoft Edge | 13 | ✅ alle bestanden | ≈ 40 s |
+| Barrierefreiheit (WCAG 2.2 AA) | axe-core in Playwright | 3 | ✅ 0 Verstöße auf 12 Ansichten | ≈ 20 s |
+| Ladezeit (Core Web Vitals) | Playwright, gedrosselt | 1 | ✅ LCP 1,75 s, CLS 0 | ≈ 15 s |
+| **Gesamt** | | **174** | **✅ 174 / 174** | |
 | Statische Prüfung | ESLint (`npm run lint`) | – | ✅ 0 Fehler, 0 Warnungen | ≈ 3 s |
+| Secret-Scan | `scripts/secret-scan.mjs` | – | ✅ 0 Funde in Dateien, Git-Historie und Build | ≈ 4 s |
 | Schwachstellen-Scan, ausgelieferte Pakete | `npm audit`, NuGet | – | ✅ keine bekannt | ≈ 20 s |
 | Schwachstellen-Scan, Entwicklungswerkzeuge | `npm audit` | – | 🟡 5 hoch/kritisch (Vite, Vitest, jsdom; nicht ausgeliefert) | ≈ 15 s |
 
@@ -134,9 +135,9 @@ Projekt: `backend.Tests/Integration`. Die echte API läuft im Speicher mit eigen
 | Vergleich Frage für Frage nur nach gegenseitigem Match | ohne Match und bei einseitigem Interesse 404, danach lesbar aus eigener Sicht (eigene und fremde Antwort vertauscht), gleicher Score auf beiden Seiten | ✅ |
 | Vergleich ohne Anmeldung | 401 | ✅ |
 
-## 3. Backend – Sicherheitstests (33)
+## 3. Backend – Sicherheitstests (39)
 
-Datei: `backend.Tests/Integration/SecurityTests.cs`. Jede Testklasse bekommt eine eigene Datenbank.
+Dateien: `backend.Tests/Integration/SecurityTests.cs` und `RateLimitTests.cs`. Jede Testklasse bekommt eine eigene Datenbank.
 
 ### Zugriffsschutz und Token (`SecurityTests`, 20)
 
@@ -179,6 +180,17 @@ Datei: `backend.Tests/Integration/SecurityTests.cs`. Jede Testklasse bekommt ein
 | Rückgängig für ein nie bewertetes Profil → 404 | ✅ |
 | Ohne JWT-Schlüssel mit mindestens 32 Byte startet die API nicht und nennt den Grund | ✅ |
 
+### Rate-Limit bei Anmeldung und Registrierung (`RateLimitTests`, 6)
+
+| Test | Ergebnis |
+|---|---|
+| Nach zu vielen Fehlversuchen ist auch das richtige Passwort gesperrt: 429 mit `Retry-After` und deutscher Meldung | ✅ |
+| Nach Ablauf des Zeitfensters ist die Anmeldung wieder möglich | ✅ |
+| Ein gefälschter `X-Forwarded-For`-Header umgeht das Limit nicht | ✅ |
+| Die Registrierung hat ein eigenes Limit | ✅ |
+| Das Frontend darf die 429-Antwort lesen (CORS) | ✅ |
+| Die ausgelieferte Einstellung sperrt nach 10 Versuchen pro Minute | ✅ |
+
 ## 4. Frontend – API-Client (15)
 
 Datei: `frontend/src/api.test.js`. axios ist gemockt, damit sich jede einzelne Anfrage prüfen lässt.
@@ -196,13 +208,14 @@ Datei: `frontend/src/api.test.js`. axios ist gemockt, damit sich jede einzelne A
 | Nicht erreichbarer Server wird mit `status: null` gekennzeichnet | ✅ |
 | Jobkategorien werden in der URL kodiert | ✅ |
 
-## 5. Frontend – Komponententests (49)
+## 5. Frontend – Komponententests (55)
 
 Die API ist gemockt, die Komponenten laufen echt in jsdom. Bedienung wie ein Mensch über `user-event`, Abfragen bevorzugt über Rollen und Labels, also so, wie Screenreader die Seite sehen.
 
 | Datei | Tests | Schwerpunkte | Ergebnis |
 |---|---:|---|---|
-| `AuthForm.test.jsx` | 6 | Labels mit Feldern verknüpft; Fehler am Feld mit `aria-invalid` und Fokus; 401 → „E-Mail oder Passwort stimmt nicht“; Server nicht erreichbar; Enter sendet ab; Registrierung prüft Name und Passwortlänge | ✅ 6/6 |
+| `App.test.jsx` | 5 | Einstieg nach der Anmeldung: neue Konten zuerst zum Profil, dann Jobkategorie, dann Karten; „Mein Profil“ ohne Profil zeigt das Formular | ✅ 5/5 |
+| `AuthForm.test.jsx` | 7 | Labels mit Feldern verknüpft; Fehler am Feld mit `aria-invalid` und Fokus; 401 → „E-Mail oder Passwort stimmt nicht“; Server nicht erreichbar; Enter sendet ab; Registrierung prüft Name und Passwortlänge; 429 nennt die Wartezeit | ✅ 7/7 |
 | `Navigation.test.jsx` | 7 | Navbar: 3 Bereiche, `aria-current`, Zähler; Kontomenü öffnet, fokussiert, schließt mit Escape, meldet ab; Handy: 4 Tabs; Footer-Links; Swipe-Buttons mit Text, Tastenkürzeln und ohne „Super Like“ | ✅ 7/7 |
 | `Questionnaire.test.jsx` | 8 | Schritte pro Kategorie mit Fortschritt; Pflichtfrage blockiert „Weiter“; Fokus auf neuer Schrittüberschrift; Skalenbeschriftung; Speichern sendet alle Antworten; Hinweis zu sensiblen Daten; Übersicht gruppiert, „x offen“, Filter „Offen“, API-Hinweis | ✅ 8/8 |
 | `SwipeScreen.test.jsx` | 5 | Karte mit Score und Position; ohne Profile keine Aktionen; Ladefehler als Hinweis; Pfeil links → Passen → Rückgängig; Match im Kartenbereich mit Fokus, ohne Rückgängig | ✅ 5/5 |
@@ -211,7 +224,7 @@ Die API ist gemockt, die Komponenten laufen echt in jsdom. Bedienung wie ein Men
 | `MirrorAndComparison.test.jsx` | 7 | Spiegelfragen: eigene Frage neben Gegenfrage, Pflichtfrage markiert, Perspektive und Kategorie wechseln, Ladefehler; Abgleich: Score, beide Antworten, Status mit Text statt nur Farbe, Filter „Nur Abweichungen“, Fehlermeldung ohne Match, „Zurück“ | ✅ 7/7 |
 | `JobTypeSelect.test.jsx` | 4 | Überschrift je Rolle; Auswahl als `aria-pressed`; „Fragen beantworten“ übergibt die Kategorie; komplett per Tastatur bedienbar | ✅ 4/4 |
 
-## 6. End-to-End-Tests (11) mit Screenshots
+## 6. End-to-End-Tests (13) mit Screenshots
 
 Playwright startet Backend und Frontend selbst, legt eine frische Datenbank an und füllt die Fragebögen beider Demo-Konten über die API. Danach laufen die Abläufe in Edge.
 
@@ -228,6 +241,8 @@ Playwright startet Backend und Frontend selbst, legt eine frische Datenbank an u
 | 8 | Abgleich: Antworten Frage für Frage, nur Abweichungen filtern | ✅ |
 | 9 | Spiegelfragen: beide Perspektiven pro Kategorie | ✅ |
 | 10 | Handy: Tab-Leiste, kein waagerechtes Scrollen, Fußleiste frei | ✅ |
+| 11 | Registrierung: Konto, Profil, Jobkategorie, 7 Fragebogen-Schritte, erste Karte; nach dem Neuladen weiter angemeldet | ✅ |
+| 12 | Nur Tastatur: Login, Interesse zeigen, Match, Abgleich, Fragebogen ändern und speichern; sichtbarer Fokusring auf jedem Ziel | ✅ |
 
 ### Login mit falschem Passwort
 Die Fehlermeldung steht am Passwortfeld, nennt eine Lösung, und der Fokus springt dorthin.
@@ -300,12 +315,12 @@ Datei: `frontend/e2e/quality.spec.js`. Geprüft wird der Produktions-Build.
 | Fragebogen, Antworten und Spiegelfragen | axe auf allen drei Ansichten | ✅ |
 | Ladezeit der Startseite | LCP < 2,5 s und CLS < 0,1; Median aus drei Messungen mit vierfach gedrosselter CPU und langsamem 4G | ✅ |
 
-Die zehnte Ansicht, die Swipe-Karte, prüft axe direkt im Ablauf der Bewerberin. axe findet nur einen Teil aller Barrieren und ersetzt keinen Test mit Screenreader.
+Die drei übrigen Ansichten (Swipe-Karte, Profilformular, Jobkategorie) prüft axe direkt in den End-to-End-Abläufen. axe findet nur einen Teil aller Barrieren und ersetzt keinen Test mit Screenreader.
 
 ## Was (noch) nicht abgedeckt ist
 
 - **Screenreader und Lasttest:** Beides ist nicht geprüft.
 
 - **Wischgeste mit Maus oder Finger:** In den Komponententests ist `react-tinder-card` durch eine Attrappe ersetzt. End-to-End wird per Pfeiltaste und Button geswiped, nicht per Drag.
-- **Registrierung End-to-End** und **Sitzungswiederherstellung nach Neuladen** sind nur auf API-Ebene getestet.
+- **Secret-Scan:** Er erkennt bekannte Schlüsselformate und auffällige Zuweisungen, aber kein beliebiges Passwort im Fließtext.
 - **Andere Browser:** End-to-End läuft lokal in Edge und in der CI in Chromium. Firefox und Safari bräuchten einen Playwright-Browser-Download.

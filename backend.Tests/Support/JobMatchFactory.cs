@@ -14,12 +14,16 @@ public class JobMatchFactory : WebApplicationFactory<Program>
 
     protected virtual string Environment => "Development";
 
+    /// <summary>Hoch, weil sich die Tests einer Klasse sehr oft anmelden; null = Wert aus appsettings.json. Das Limit selbst prüft RateLimitTests.</summary>
+    protected virtual string? AuthAttempts => "1000";
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment(Environment);
         builder.UseSetting("ConnectionStrings:DefaultConnection", $"Data Source={_dbPath}");
         builder.UseSetting("JwtSettings:Key", TestKey);
         builder.UseSetting("Frontend:Urls:0", "http://localhost:5173");
+        if (AuthAttempts is not null) builder.UseSetting("RateLimiting:AuthAttempts", AuthAttempts);
         builder.UseSetting("Logging:LogLevel:Default", "Warning");
         builder.UseSetting("Logging:LogLevel:Microsoft.EntityFrameworkCore", "Warning");
     }

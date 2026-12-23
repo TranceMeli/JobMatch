@@ -34,6 +34,7 @@ const styles = {
 // Übersetzt API-Fehler in eine verständliche Meldung mit Lösungsvorschlag
 function describeError(err, mode) {
   if (err.status === null) return 'Der Server ist nicht erreichbar. Prüfe deine Verbindung oder ob das Backend läuft.'
+  if (err.status === 429) return err.message // nennt die Wartezeit in Sekunden
   if (mode === 'login' && err.status === 401) return 'E-Mail oder Passwort stimmt nicht. Prüfe deine Eingabe oder registriere dich.'
   if (mode === 'register' && /already registered/i.test(err.message)) return 'Für diese E-Mail gibt es schon ein Konto. Melde dich stattdessen an.'
   if (mode === 'register' && err.status === 400) return 'Das Passwort muss mindestens 8 Zeichen lang sein.'

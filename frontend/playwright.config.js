@@ -35,7 +35,9 @@ export default defineConfig({
     { name: 'desktop', dependencies: ['setup'], testMatch: /desktop\.spec\.js/, use: { ...browser, viewport: { width: 1440, height: 900 } } },
     // 3. Handyansicht (läuft nach dem Desktop-Ablauf, der Swipe-Daten erzeugt)
     { name: 'mobile', dependencies: ['desktop'], testMatch: /mobile\.spec\.js/, use: { ...browser, viewport: { width: 375, height: 812 }, hasTouch: true } },
-    // 4. Barrierefreiheit und Ladezeit (braucht das Match aus dem Desktop-Ablauf)
+    // 4. Neue Konten: Registrierung und reine Tastaturbedienung (nach dem Desktop-Ablauf, der genau einen Kandidaten erwartet)
+    { name: 'flows', dependencies: ['desktop'], testMatch: /(registration|keyboard)\.spec\.js/, use: { ...browser, viewport: { width: 1440, height: 900 } } },
+    // 5. Barrierefreiheit und Ladezeit (braucht das Match aus dem Desktop-Ablauf)
     { name: 'quality', dependencies: ['desktop'], testMatch: /quality\.spec\.js/, use: { ...browser, viewport: { width: 1440, height: 900 } } },
   ],
   webServer: [
@@ -50,6 +52,7 @@ export default defineConfig({
         ASPNETCORE_URLS: API_URL,
         ConnectionStrings__DefaultConnection: `Data Source=${dbPath}`,
         JwtSettings__Key: 'e2e-test-key-only-for-automated-tests-0123456789',
+        RateLimiting__AuthAttempts: '1000', // die Tests melden sich sehr oft an; das Limit prüft RateLimitTests im Backend
         Frontend__Urls__1: `http://localhost:${WEB_PORT}`,
       },
     },

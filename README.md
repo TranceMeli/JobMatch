@@ -414,6 +414,10 @@ dotnet user-secrets set "JwtSettings:Key" "<a long random value>"
 
 In other environments, provide it via the environment variable `JwtSettings__Key`.
 
+### Login Rate Limit
+
+Login and registration each allow 10 attempts per minute and IP address, then answer with `429` and the waiting time. Change this with `RateLimiting:AuthAttempts` and `RateLimiting:AuthWindowSeconds` in `appsettings.json`. Behind a reverse proxy, also configure forwarded headers for that proxy; otherwise all users share the proxy's address and one limit.
+
 ### Allowed Frontend Origins
 
 CORS only allows the origins listed under `Frontend:Urls` in `appsettings.json` (default: `http://localhost:5173`). If the frontend runs on a different port, add it there or set an environment variable. `Frontend__Urls__1=http://localhost:5180` allows port 5180 in addition to the default; `Frontend__Urls__0` would replace the default.
@@ -457,7 +461,7 @@ VITE_API_URL=http://localhost:5254
 
 ## Tests
 
-JobMatch has 160 automated tests, including accessibility (axe, WCAG 2.2 AA) and load time checks. Each run uses its own temporary database:
+JobMatch has 174 automated tests, including accessibility (axe, WCAG 2.2 AA) and load time checks. Each run uses its own temporary database:
 
 ```bash
 dotnet test backend.Tests          # backend: unit + integration (xUnit)

@@ -108,6 +108,8 @@ function Privacy() {
       <h2 style={styles.h2}>7. Speicherdauer</h2>
       <p style={styles.p}>
         Konto-, Profil- und Fragebogendaten speichern wir, solange dein Konto besteht. Anmelde-Tokens laufen nach 7 Tagen ab.
+        Zum Schutz vor dem Durchprobieren von Passwörtern zählen wir Anmelde- und Registrierungsversuche pro IP-Adresse.
+        Die Adresse liegt dafür nur kurz im Arbeitsspeicher und wird nicht dauerhaft gespeichert (Art. 6 Abs. 1 lit. f DSGVO).
         Wenn du dein Konto löschen möchtest, schreib an <a href={`mailto:${PROVIDER.privacyEmail}`}>{PROVIDER.privacyEmail}</a>. Wir löschen
         dann alle zugehörigen Daten.
       </p>
