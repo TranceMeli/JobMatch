@@ -1,6 +1,6 @@
 # JobMatch – Testbericht
 
-**Stand:** 15.11.2026 · **Branch:** `prototype-v2` · **Umgebung:** Windows 11, .NET SDK 10.0.402, Node 24.21, Microsoft Edge
+**Stand:** 24.12.2026 · **Branch:** `prototype-v2` · **Umgebung:** Windows 11, .NET SDK 10.0.402, Node 24.21, Microsoft Edge
 
 ## Ergebnis auf einen Blick
 
@@ -11,13 +11,35 @@
 | Backend – Sicherheit (echte API, SQLite) | xUnit + `WebApplicationFactory` | 33 | ✅ alle bestanden | ≈ 2 s |
 | Frontend – Komponenten | Vitest + React Testing Library (jsdom) | 49 | ✅ alle bestanden | ≈ 8 s |
 | Frontend – API-Client (`api.js`) | Vitest, axios gemockt | 15 | ✅ alle bestanden | < 1 s |
-| End-to-End (echter Browser) | Playwright + Microsoft Edge | 11 | ✅ alle bestanden | ≈ 30 s |
-| **Gesamt** | | **156** | **✅ 156 / 156** | |
+| End-to-End (echter Browser) | Playwright + Microsoft Edge | 11 | ✅ alle bestanden | ≈ 40 s |
+| Barrierefreiheit (WCAG 2.2 AA) | axe-core in Playwright | 3 | ✅ 0 Verstöße auf 10 Ansichten | ≈ 20 s |
+| Ladezeit (Core Web Vitals) | Playwright, gedrosselt | 1 | ✅ LCP 2,20 s, CLS 0 | ≈ 15 s |
+| **Gesamt** | | **160** | **✅ 160 / 160** | |
 | Statische Prüfung | ESLint (`npm run lint`) | – | ✅ 0 Fehler, 0 Warnungen | ≈ 3 s |
+| Schwachstellen-Scan, ausgelieferte Pakete | `npm audit`, NuGet | – | ✅ keine bekannt | ≈ 20 s |
+| Schwachstellen-Scan, Entwicklungswerkzeuge | `npm audit` | – | 🟡 5 hoch/kritisch (Vite, Vitest, jsdom; nicht ausgeliefert) | ≈ 15 s |
 
 Alle Tests laufen mit **eigenen, temporären Datenbanken**. Die lokale `backend/jobmatch.db` wird nicht verändert.
 
 ## Tests ausführen
+
+Alles auf einmal, mit Dashboard (rund zwei Minuten):
+
+```bash
+cd frontend && npm run test:all
+```
+
+Danach liegt in `TestResults/` das Dashboard: `dashboard.html` mit Suche und Filtern, `dashboard.md` als Übersicht. Die Ampel zeigt:
+
+| Status | Bedeutung |
+|---|---|
+| 🟢 Freigabe möglich | alle Quality Gates bestanden |
+| 🟡 Prüfen | nur Hinweise, z. B. Schwachstellen in Entwicklungswerkzeugen |
+| 🔴 Blockiert | ein Gate ist nicht bestanden oder nicht gelaufen; der Befehl endet mit Exit-Code 1 |
+
+Dieselben Prüfungen laufen in GitHub Actions (`.github/workflows/tests.yml`) bei Pushes auf `main` und `prototype-v2` sowie bei Pull Requests. Das Dashboard erscheint dort als Zusammenfassung des Laufs. Es gibt kein Deployment.
+
+Einzeln:
 
 ```bash
 # Backend (Unit + Integration)
@@ -267,8 +289,23 @@ Jede Frage steht mit ihrer Gegenfrage nebeneinander, wählbar aus Sicht von Bewe
 
 ---
 
+## 7. Barrierefreiheit und Ladezeit (4)
+
+Datei: `frontend/e2e/quality.spec.js`. Geprüft wird der Produktions-Build.
+
+| Test | Prüft | Ergebnis |
+|---|---|---|
+| Seiten ohne Anmeldung | axe auf Anmeldung, Registrierung, Datenschutz | ✅ |
+| Profil, Matches und Abgleich | axe auf allen drei Ansichten | ✅ |
+| Fragebogen, Antworten und Spiegelfragen | axe auf allen drei Ansichten | ✅ |
+| Ladezeit der Startseite | LCP < 2,5 s und CLS < 0,1; Median aus drei Messungen mit vierfach gedrosselter CPU und langsamem 4G | ✅ |
+
+Die zehnte Ansicht, die Swipe-Karte, prüft axe direkt im Ablauf der Bewerberin. axe findet nur einen Teil aller Barrieren und ersetzt keinen Test mit Screenreader.
+
 ## Was (noch) nicht abgedeckt ist
+
+- **Screenreader und Lasttest:** Beides ist nicht geprüft.
 
 - **Wischgeste mit Maus oder Finger:** In den Komponententests ist `react-tinder-card` durch eine Attrappe ersetzt. End-to-End wird per Pfeiltaste und Button geswiped, nicht per Drag.
 - **Registrierung End-to-End** und **Sitzungswiederherstellung nach Neuladen** sind nur auf API-Ebene getestet.
-- **Andere Browser:** End-to-End läuft nur in Edge (Chromium). Firefox und Safari bräuchten einen Playwright-Browser-Download.
+- **Andere Browser:** End-to-End läuft lokal in Edge und in der CI in Chromium. Firefox und Safari bräuchten einen Playwright-Browser-Download.

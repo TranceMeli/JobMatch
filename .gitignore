@@ -144,3 +144,7 @@ Thumbs.db
 frontend/test-results/
 frontend/playwright-report/
 frontend/e2e-results.json
+
+# Testergebnisse und Dashboard (scripts/run-tests.mjs)
+TestResults/
+artifacts/

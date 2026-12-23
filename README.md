@@ -457,15 +457,18 @@ VITE_API_URL=http://localhost:5254
 
 ## Tests
 
-JobMatch has 136 automated tests on three levels. Each run uses its own temporary database:
+JobMatch has 160 automated tests, including accessibility (axe, WCAG 2.2 AA) and load time checks. Each run uses its own temporary database:
 
 ```bash
 dotnet test backend.Tests          # backend: unit + integration (xUnit)
 cd frontend && npm test            # frontend components (Vitest + React Testing Library)
 cd frontend && npm run test:e2e    # end-to-end in Microsoft Edge (Playwright)
+cd frontend && npm run test:all    # everything, plus a dashboard in TestResults/dashboard.html
 ```
 
-Results, findings, and screenshots are documented in [test.md](test.md).
+GitHub Actions runs the same checks on pushes to `main` and `prototype-v2` and on pull requests, and shows the dashboard as the run summary. Nothing is deployed.
+
+Results and screenshots are documented in [test.md](test.md).
 
 ## Contributing
 

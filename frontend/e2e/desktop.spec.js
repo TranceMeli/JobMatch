@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { shot, login, logout } from './helpers.js'
+import { shot, login, logout, expectAccessible } from './helpers.js'
 
 // Die Schritte bauen aufeinander auf (Swipe der Bewerberin -> Match beim Unternehmen)
 test.describe.configure({ mode: 'serial' })
@@ -64,6 +64,7 @@ test('Bewerberin: Karte, Passen per Tastatur, Rückgängig und Interesse zeigen'
   await expect(page.getByText('1 von 1')).toBeVisible()
   await expect(page.getByText(/Ihr legt beide Wert auf/)).toBeVisible()
   await shot(page, '04-swipe-karte')
+  await expectAccessible(page, 'Swipe-Karte')
 
   await page.keyboard.press('ArrowLeft')
   await expect(page.getByRole('heading', { name: 'Alles gesehen' })).toBeVisible()

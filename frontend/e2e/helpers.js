@@ -1,5 +1,6 @@
 import path from 'node:path'
-import { expect } from '@playwright/test'
+import { test, expect } from '@playwright/test'
+import AxeBuilder from '@axe-core/playwright'
 import { SCREENSHOT_DIR } from './env.js'
 
 /** Speichert einen Screenshot für test.md – erst wenn die Icon-Schrift geladen ist. */
@@ -7,6 +8,17 @@ export async function shot(page, name, options = {}) {
   await page.evaluate(() => document.fonts.ready)
   await page.mouse.move(0, 0)
   await page.screenshot({ path: path.join(SCREENSHOT_DIR, `${name}.png`), ...options })
+}
+
+/** Prüft die aktuelle Ansicht mit axe gegen WCAG 2.2 AA. Jeder Verstoß lässt den Test scheitern. */
+export async function expectAccessible(page, name) {
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze()
+
+  test.info().annotations.push({ type: 'axe', description: `${name}: ${violations.length}` })
+  const summary = violations.map((v) => `${v.impact} ${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)
+  expect.soft(summary, `axe-Verstöße auf „${name}“`).toEqual([])
 }
 
 export async function login(page, email, password) {

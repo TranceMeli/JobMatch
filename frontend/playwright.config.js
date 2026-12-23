@@ -6,14 +6,24 @@ import { API_URL, WEB_PORT } from './e2e/env.js'
 // Eigene Ports und eine frische Datenbank pro Lauf – unabhängig von Dev-Servern und echten Daten
 const dbPath = path.join(os.tmpdir(), `jobmatch-e2e-${Date.now()}.db`)
 
-const edge = { channel: 'msedge', locale: 'de-DE' } // installiertes Microsoft Edge, kein Browser-Download nötig
+// Lokal das installierte Microsoft Edge (kein Browser-Download nötig), in der CI das Chromium von Playwright
+const browser = { ...(process.env.CI ? {} : { channel: 'msedge' }), locale: 'de-DE' }
+
+// scripts/run-tests.mjs baut das Backend vorab in einen eigenen Ordner – ein laufender Dev-Server stört dann nicht
+const backendCommand = process.env.E2E_BACKEND_DLL
+  ? `dotnet "${process.env.E2E_BACKEND_DLL}"`
+  : 'dotnet run --no-launch-profile'
 
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: false,
   workers: 1,
   timeout: 30_000,
-  reporter: [['list'], ['json', { outputFile: 'e2e-results.json' }]],
+  reporter: [
+    ['list'],
+    ['html', { open: 'never' }],
+    ['json', { outputFile: process.env.E2E_RESULTS || 'e2e-results.json' }],
+  ],
   use: {
     baseURL: `http://localhost:${WEB_PORT}`,
     trace: 'retain-on-failure',
@@ -22,13 +32,16 @@ export default defineConfig({
     // 1. Fragebögen der Demo-Konten füllen (läuft erst, wenn beide Server bereit sind)
     { name: 'setup', testMatch: /seed\.setup\.js/ },
     // 2. Ablauf im Desktop-Browser
-    { name: 'desktop', dependencies: ['setup'], testMatch: /desktop\.spec\.js/, use: { ...edge, viewport: { width: 1440, height: 900 } } },
+    { name: 'desktop', dependencies: ['setup'], testMatch: /desktop\.spec\.js/, use: { ...browser, viewport: { width: 1440, height: 900 } } },
     // 3. Handyansicht (läuft nach dem Desktop-Ablauf, der Swipe-Daten erzeugt)
-    { name: 'mobile', dependencies: ['desktop'], testMatch: /mobile\.spec\.js/, use: { ...edge, viewport: { width: 375, height: 812 }, hasTouch: true } },
+    { name: 'mobile', dependencies: ['desktop'], testMatch: /mobile\.spec\.js/, use: { ...browser, viewport: { width: 375, height: 812 }, hasTouch: true } },
+    // 4. Barrierefreiheit und Ladezeit (braucht das Match aus dem Desktop-Ablauf)
+    { name: 'quality', dependencies: ['desktop'], testMatch: /quality\.spec\.js/, use: { ...browser, viewport: { width: 1440, height: 900 } } },
   ],
   webServer: [
     {
-      command: 'dotnet run --project ../backend --no-launch-profile',
+      command: backendCommand,
+      cwd: '../backend',
       url: `${API_URL}/swagger/index.html`,
       timeout: 180_000,
       reuseExistingServer: false,
@@ -41,7 +54,8 @@ export default defineConfig({
       },
     },
     {
-      command: `npx vite --port ${WEB_PORT} --strictPort`,
+      // Geprüft wird der Produktions-Build, also das, was ausgeliefert würde
+      command: `npx vite build --outDir node_modules/.e2e-dist --emptyOutDir && npx vite preview --outDir node_modules/.e2e-dist --port ${WEB_PORT} --strictPort`,
       url: `http://localhost:${WEB_PORT}`,
       timeout: 60_000,
       reuseExistingServer: false,

@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Test-Dashboard – JobMatch</title>
+<style>
+  :root { --navy: #293681; --night: #121A42; --ice: #95CCDD; --mint: #D0E7E6; --bg: #EAEFF2; --line: #BCD9DF; --muted: #4F6896;
+    --green-bg: #E2F4EB; --green: #1E694A; --yellow-bg: #FDEBD0; --yellow: #7A4100; --red-bg: #FCE8E8; --red: #A82525; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--night); font: 16px/1.5 system-ui, 'Segoe UI', sans-serif; }
+  :focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
+  header { background: var(--navy); color: #fff; padding: 16px 24px; }
+  header h1 { margin: 0; font-size: 22px; }
+  header p { margin: 4px 0 0; color: var(--mint); font-size: 14px; }
+  main { max-width: 1160px; margin: 0 auto; padding: 24px 16px 48px; display: grid; gap: 20px; }
+  .release { border-radius: 12px; padding: 20px 24px; display: flex; flex-wrap: wrap; gap: 16px 40px; align-items: center; }
+  .release strong { font-size: 26px; }
+  dl { display: flex; flex-wrap: wrap; gap: 8px 32px; margin: 0; }
+  dt { font-size: 14px; } dd { margin: 0; font-size: 20px; font-weight: 700; }
+  .green { background: var(--green-bg); color: var(--green); }
+  .yellow { background: var(--yellow-bg); color: var(--yellow); }
+  .red { background: var(--red-bg); color: var(--red); }
+  .grey { background: var(--bg); color: var(--navy); }
+  section { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
+  h2 { margin: 0 0 12px; font-size: 18px; }
+  .scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; background: var(--mint); padding: 8px 12px; font-size: 14px; }
+  td { padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  td.num, th.num { text-align: right; white-space: nowrap; }
+  .badge { display: inline-block; padding: 2px 12px; border-radius: 14px; font-size: 14px; font-weight: 700; white-space: nowrap; }
+  .group { font-size: 14px; color: var(--muted); }
+  pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--red-bg); color: var(--red); padding: 10px; border-radius: 8px; font-size: 13px; }
+  form { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; align-items: end; }
+  label { font-size: 14px; display: grid; gap: 4px; }
+  input, select { font: inherit; min-height: 44px; padding: 0 12px; border: 1px solid var(--muted); border-radius: 8px; background: #fff; color: inherit; }
+  input { width: min(320px, 80vw); }
+</style>
+</head>
+<body>
+<header><h1>Test-Dashboard – JobMatch</h1><p id="context"></p></header>
+<main>
+  <div class="release" id="release"><strong id="release-text"></strong><dl id="totals"></dl></div>
+  <section><h2>Quality Gates</h2><div class="scroll"><table>
+    <thead><tr><th>Bereich</th><th>Kriterium</th><th>Ergebnis</th><th>Status</th></tr></thead><tbody id="gates"></tbody>
+  </table></div></section>
+  <section><h2>Alle Tests</h2>
+    <form id="filters">
+      <label>Suche<input type="search" id="query" placeholder="z. B. Login"></label>
+      <label>Status<select id="status"><option value="">Alle</option><option value="failed">Fehlgeschlagen</option><option value="skipped">Übersprungen</option><option value="passed">Bestanden</option></select></label>
+      <label>Bereich<select id="area"><option value="">Alle</option></select></label>
+    </form>
+    <p id="hits" role="status"></p>
+    <div class="scroll"><table>
+      <thead><tr><th>Test</th><th>Bereich</th><th>Status</th><th class="num">Dauer</th></tr></thead><tbody id="tests"></tbody>
+    </table></div>
+  </section>
+  <section id="history-section"><h2>Letzte lokale Läufe</h2><div class="scroll"><table>
+    <thead><tr><th>Zeit</th><th>Commit</th><th class="num">Bestanden</th><th>Status</th></tr></thead><tbody id="history"></tbody>
+  </table></div></section>
+</main>
+<script type="application/json" id="data">__DATA__</script>
+<script>
+  const data = JSON.parse(document.getElementById('data').textContent)
+  const $ = (id) => document.getElementById(id)
+  // Inhalte nur als Text einsetzen, nie als HTML
+  function el(tag, props = {}, ...children) {
+    const node = Object.assign(document.createElement(tag), props)
+    node.append(...children)
+    return node
+  }
+  const badge = (text, color) => el('span', { className: 'badge ' + color }, text)
+  const row = (...cells) => el('tr', {}, ...cells.map((c) => (c instanceof HTMLTableCellElement ? c : el('td', {}, c))))
+  const num = (text) => el('td', { className: 'num' }, text)
+
+  const c = data.context
+  $('context').textContent = `Branch ${c.branch} · Commit ${c.commit}${c.dirty ? ' (mit nicht committeten Änderungen)' : ''} · ${c.environment} · ${c.time}`
+  $('release').classList.add(data.overall)
+  $('release-text').textContent = data.release
+  const t = data.totals
+  for (const [label, value] of [['Gesamt', t.total], ['Bestanden', `${t.passed} (${t.rate})`], ['Fehlgeschlagen', t.failed], ['Übersprungen', t.skipped], ['Testzeit', `${t.seconds} s`]]) {
+    $('totals').append(el('div', {}, el('dt', {}, label), el('dd', {}, String(value))))
+  }
+  for (const g of data.gates) $('gates').append(row(g.area, g.criterion, g.result, badge(data.statusText[g.status], g.status)))
+
+  const STATUS = { passed: ['Bestanden', 'green'], failed: ['Fehlgeschlagen', 'red'], skipped: ['Übersprungen', 'grey'] }
+  for (const area of new Set(data.tests.map((x) => x.area))) $('area').append(el('option', { value: area }, area))
+  const order = { failed: 0, skipped: 1, passed: 2 }
+  const sorted = [...data.tests].sort((a, b) => order[a.status] - order[b.status])
+
+  function render() {
+    const query = $('query').value.trim().toLowerCase()
+    const list = sorted.filter((x) =>
+      (!$('status').value || x.status === $('status').value) &&
+      (!$('area').value || x.area === $('area').value) &&
+      `${x.name} ${x.group}`.toLowerCase().includes(query))
+    $('hits').textContent = `${list.length} von ${data.tests.length} Tests`
+    $('tests').replaceChildren(...list.map((x) => {
+      const name = el('td', {}, x.name, el('div', { className: 'group' }, x.group))
+      if (x.message) name.append(el('details', { open: x.status === 'failed' }, el('summary', {}, 'Meldung'), el('pre', {}, x.message)))
+      return row(name, x.area, badge(...STATUS[x.status]), num(x.ms < 1000 ? `${x.ms} ms` : `${(x.ms / 1000).toFixed(1).replace('.', ',')} s`))
+    }))
+  }
+  $('filters').addEventListener('input', render)
+  $('filters').addEventListener('submit', (e) => e.preventDefault())
+  render()
+
+  $('history-section').hidden = data.history.length < 2
+  for (const h of [...data.history].reverse()) $('history').append(row(h.time, h.commit, num(`${h.passed}/${h.total}`), badge(data.statusText[h.status], h.status)))
+</script>
+</body>
+</html>
