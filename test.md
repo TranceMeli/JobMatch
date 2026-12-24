@@ -38,7 +38,7 @@ Danach liegt in `TestResults/` das Dashboard: `dashboard.html` mit Suche und Fil
 | 🟡 Prüfen | nur Hinweise, z. B. Schwachstellen in Entwicklungswerkzeugen |
 | 🔴 Blockiert | ein Gate ist nicht bestanden oder nicht gelaufen; der Befehl endet mit Exit-Code 1 |
 
-Dieselben Prüfungen laufen in GitHub Actions (`.github/workflows/tests.yml`) bei Pushes auf `main` und `prototype-v2` sowie bei Pull Requests. Das Dashboard erscheint dort als Zusammenfassung des Laufs. Es gibt kein Deployment.
+Dieselben Prüfungen laufen in GitHub Actions (`.github/workflows/tests.yml`) bei Pushes auf `main` und `prototype-v2` sowie bei Pull Requests. Das Dashboard erscheint dort als Zusammenfassung des Laufs. Den letzten Stand des Standard-Branches zeigt [trancemeli.github.io/JobMatch](https://trancemeli.github.io/JobMatch/), auch wenn er rot ist. Die Anwendung selbst wird nicht deployt.
 
 Einzeln:
 

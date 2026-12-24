@@ -13,6 +13,7 @@
   header { background: var(--navy); color: #fff; padding: 16px 24px; }
   header h1 { margin: 0; font-size: 22px; }
   header p { margin: 4px 0 0; color: var(--mint); font-size: 14px; }
+  header a { color: #fff; }
   main { max-width: 1160px; margin: 0 auto; padding: 24px 16px 48px; display: grid; gap: 20px; }
   .release { border-radius: 12px; padding: 20px 24px; display: flex; flex-wrap: wrap; gap: 16px 40px; align-items: center; }
   .release strong { font-size: 26px; }
@@ -75,7 +76,9 @@
   const num = (text) => el('td', { className: 'num' }, text)
 
   const c = data.context
-  $('context').textContent = `Branch ${c.branch} · Commit ${c.commit}${c.dirty ? ' (mit nicht committeten Änderungen)' : ''} · ${c.environment} · ${c.time}`
+  const link = (text, href) => (href ? el('a', { href }, text) : text)
+  $('context').append(`Branch ${c.branch} · Commit `, link(c.commit, c.commitUrl),
+    `${c.dirty ? ' (mit nicht committeten Änderungen)' : ''} · `, link(c.environment, c.runUrl), ` · Stand ${c.time}`)
   $('release').classList.add(data.overall)
   $('release-text').textContent = data.release
   const t = data.totals

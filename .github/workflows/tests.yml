@@ -1,4 +1,4 @@
-# Lint, Tests, Build und Sicherheitsscan mit Test-Dashboard. Kein Deployment.
+# Lint, Tests, Build und Sicherheitsscan. Das Test-Dashboard erscheint auf GitHub Pages, die Anwendung wird nicht deployt.
 name: Tests
 
 on:
@@ -7,7 +7,7 @@ on:
   pull_request:
   workflow_dispatch:
 
-# Nur lesender Zugriff: der Workflow veröffentlicht nichts und braucht keine Secrets
+# Nur lesender Zugriff und keine Secrets. Allein der Job „pages“ darf veröffentlichen.
 permissions:
   contents: read
 
@@ -117,3 +117,27 @@ jobs:
           path: |
             TestResults/dashboard.html
             TestResults/dashboard.md
+      # Für GitHub Pages nur die fertige Seite, keine Rohergebnisse. Auch bei Rot, damit die Seite nie einen alten Stand zeigt.
+      - run: mkdir site && cp TestResults/dashboard.html site/index.html
+        if: always()
+      - uses: actions/upload-pages-artifact@v5
+        if: always()
+        with:
+          path: site
+
+  # Nur vom Standard-Branch, nie aus Pull Requests
+  pages:
+    name: Dashboard auf GitHub Pages
+    needs: dashboard
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5

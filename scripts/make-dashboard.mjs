@@ -211,6 +211,8 @@ const context = {
   commit: sha.slice(0, 7),
   dirty: !env.CI && git('status', '--porcelain', '--untracked-files=no') !== '',
   environment: env.CI ? 'GitHub Actions' : 'Lokal',
+  commitUrl: repoUrl && `${repoUrl}/commit/${sha}`,
+  runUrl,
   time: new Date().toLocaleString('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'medium', timeStyle: 'short' }),
 }
 

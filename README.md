@@ -470,7 +470,7 @@ cd frontend && npm run test:e2e    # end-to-end in Microsoft Edge (Playwright)
 cd frontend && npm run test:all    # everything, plus a dashboard in TestResults/dashboard.html
 ```
 
-GitHub Actions runs the same checks on pushes to `main` and `prototype-v2` and on pull requests, and shows the dashboard as the run summary. Nothing is deployed.
+GitHub Actions runs the same checks on pushes to `main` and `prototype-v2` and on pull requests, and shows the dashboard as the run summary. The latest dashboard of the default branch is published at [trancemeli.github.io/JobMatch](https://trancemeli.github.io/JobMatch/). The application itself is not deployed.
 
 Results and screenshots are documented in [test.md](test.md).
 
