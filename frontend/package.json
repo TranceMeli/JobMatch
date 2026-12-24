@@ -33,14 +33,14 @@
     "@testing-library/user-event": "^14.6.10",
     "@types/react": "^18.2.0",
     "@types/react-dom": "^18.2.0",
-    "@vitejs/plugin-react": "^4.2.0",
+    "@vitejs/plugin-react": "^6.4.0",
     "eslint": "^10.15.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.8",
     "globals": "^17.14.0",
-    "jsdom": "^25.0.1",
+    "jsdom": "^31.3.0",
     "material-symbols": "^0.48.3",
-    "vite": "^5.2.0",
-    "vitest": "^2.1.9"
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
   }
 }

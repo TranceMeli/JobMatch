@@ -330,7 +330,7 @@ JobMatch/
 ### Prerequisites
 
 * .NET SDK 10
-* Node.js 20 or newer
+* Node.js 24 (24.15 or newer) or 22 (22.22.2 or newer)
 * npm
 
 ### Using the Cloned Repository
@@ -461,7 +461,7 @@ VITE_API_URL=http://localhost:5254
 
 ## Tests
 
-JobMatch has 174 automated tests, including accessibility (axe, WCAG 2.2 AA) and load time checks. Each run uses its own temporary database:
+JobMatch has 176 automated tests, including accessibility (axe, WCAG 2.2 AA) and load time checks. Each run uses its own temporary database:
 
 ```bash
 dotnet test backend.Tests          # backend: unit + integration (xUnit)

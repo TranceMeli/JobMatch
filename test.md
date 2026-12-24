@@ -11,14 +11,14 @@
 | Backend – Sicherheit (echte API, SQLite) | xUnit + `WebApplicationFactory` | 39 | ✅ alle bestanden | ≈ 2 s |
 | Frontend – Komponenten | Vitest + React Testing Library (jsdom) | 55 | ✅ alle bestanden | ≈ 8 s |
 | Frontend – API-Client (`api.js`) | Vitest, axios gemockt | 15 | ✅ alle bestanden | < 1 s |
-| End-to-End (echter Browser) | Playwright + Microsoft Edge | 13 | ✅ alle bestanden | ≈ 40 s |
+| End-to-End (echter Browser) | Playwright + Microsoft Edge | 15 | ✅ alle bestanden | ≈ 40 s |
 | Barrierefreiheit (WCAG 2.2 AA) | axe-core in Playwright | 3 | ✅ 0 Verstöße auf 12 Ansichten | ≈ 20 s |
-| Ladezeit (Core Web Vitals) | Playwright, gedrosselt | 1 | ✅ LCP 1,75 s, CLS 0 | ≈ 15 s |
-| **Gesamt** | | **174** | **✅ 174 / 174** | |
+| Ladezeit (Core Web Vitals) | Playwright, gedrosselt | 1 | ✅ LCP 1,89 s, CLS 0 | ≈ 15 s |
+| **Gesamt** | | **176** | **✅ 176 / 176** | |
 | Statische Prüfung | ESLint (`npm run lint`) | – | ✅ 0 Fehler, 0 Warnungen | ≈ 3 s |
 | Secret-Scan | `scripts/secret-scan.mjs` | – | ✅ 0 Funde in Dateien, Git-Historie und Build | ≈ 4 s |
 | Schwachstellen-Scan, ausgelieferte Pakete | `npm audit`, NuGet | – | ✅ keine bekannt | ≈ 20 s |
-| Schwachstellen-Scan, Entwicklungswerkzeuge | `npm audit` | – | 🟡 5 hoch/kritisch (Vite, Vitest, jsdom; nicht ausgeliefert) | ≈ 15 s |
+| Schwachstellen-Scan, Entwicklungswerkzeuge | `npm audit` | – | ✅ keine bekannt | ≈ 15 s |
 
 Alle Tests laufen mit **eigenen, temporären Datenbanken**. Die lokale `backend/jobmatch.db` wird nicht verändert.
 
@@ -224,7 +224,7 @@ Die API ist gemockt, die Komponenten laufen echt in jsdom. Bedienung wie ein Men
 | `MirrorAndComparison.test.jsx` | 7 | Spiegelfragen: eigene Frage neben Gegenfrage, Pflichtfrage markiert, Perspektive und Kategorie wechseln, Ladefehler; Abgleich: Score, beide Antworten, Status mit Text statt nur Farbe, Filter „Nur Abweichungen“, Fehlermeldung ohne Match, „Zurück“ | ✅ 7/7 |
 | `JobTypeSelect.test.jsx` | 4 | Überschrift je Rolle; Auswahl als `aria-pressed`; „Fragen beantworten“ übergibt die Kategorie; komplett per Tastatur bedienbar | ✅ 4/4 |
 
-## 6. End-to-End-Tests (13) mit Screenshots
+## 6. End-to-End-Tests (15) mit Screenshots
 
 Playwright startet Backend und Frontend selbst, legt eine frische Datenbank an und füllt die Fragebögen beider Demo-Konten über die API. Danach laufen die Abläufe in Edge.
 
@@ -243,6 +243,8 @@ Playwright startet Backend und Frontend selbst, legt eine frische Datenbank an u
 | 10 | Handy: Tab-Leiste, kein waagerechtes Scrollen, Fußleiste frei | ✅ |
 | 11 | Registrierung: Konto, Profil, Jobkategorie, 7 Fragebogen-Schritte, erste Karte; nach dem Neuladen weiter angemeldet | ✅ |
 | 12 | Nur Tastatur: Login, Interesse zeigen, Match, Abgleich, Fragebogen ändern und speichern; sichtbarer Fokusring auf jedem Ziel | ✅ |
+| 13 | Reduzierte Bewegung: Karten springen, statt zu fliegen | ✅ |
+| 14 | Normale Bewegung: Karten fliegen sichtbar weg (Gegenprobe) | ✅ |
 
 ### Login mit falschem Passwort
 Die Fehlermeldung steht am Passwortfeld, nennt eine Lösung, und der Fokus springt dorthin.
