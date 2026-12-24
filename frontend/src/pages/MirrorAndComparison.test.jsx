@@ -75,7 +75,7 @@ const comparison = {
 }
 
 describe('MatchComparison', () => {
-  const match = { userId: 'u1', jobType: 'Junior Developer', name: 'TechBau GmbH' }
+  const match = { userId: 'u1', jobId: 7, jobType: 'Junior Developer', name: 'TechBau GmbH' }
 
   beforeEach(() => {
     vi.clearAllMocks()
@@ -86,7 +86,7 @@ describe('MatchComparison', () => {
     render(<MatchComparison match={match} onBack={vi.fn()} />)
 
     expect(await screen.findByText('83 % Match')).toBeInTheDocument()
-    expect(getComparison).toHaveBeenCalledWith('u1', 'Junior Developer')
+    expect(getComparison).toHaveBeenCalledWith('u1', 7)
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Dein Abgleich mit TechBau GmbH')
     expect(screen.getByText('Passt')).toBeInTheDocument()
     expect(screen.getByText('Teilweise')).toBeInTheDocument()

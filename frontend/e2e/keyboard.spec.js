@@ -1,6 +1,6 @@
 // Kritische Abläufe ausschließlich per Tastatur (WCAG 2.1.1, 2.4.7): keine Maus, kein fill(), kein click().
 import { test, expect } from '@playwright/test'
-import { api, applicantAnswers, JOB_NAME } from './api.js'
+import { api, applicantAnswers, createAccount, JOB_NAME, saveAnswers } from './api.js'
 
 const PASSWORD = 'Sicher123!'
 
@@ -29,12 +29,11 @@ async function press(page, target, key = 'Enter') {
 test('Nur Tastatur: Login, Match, Abgleich und Fragebogen', async ({ page }) => {
   // Vorbereitung über die API: neue Bewerberin mit Antworten, das Unternehmen hat schon Interesse gezeigt
   const email = `tastatur-${Date.now()}@example.com`
-  await api('/api/auth/register', { body: { firstName: 'Tara', lastName: 'Tastatur', email, password: PASSWORD } })
-  const applicant = await api('/api/auth/login', { body: { email, password: PASSWORD } })
-  await api('/api/profile', { token: applicant.accessToken, body: { name: 'Tara Tastatur' } })
-  await api(`/api/questionnaires/${encodeURIComponent(JOB_NAME)}`, { token: applicant.accessToken, body: { answers: applicantAnswers } })
+  const applicant = await createAccount({ email, password: PASSWORD, name: 'Tara Tastatur' })
+  await saveAnswers(applicant.token, JOB_NAME, applicantAnswers)
   const company = await api('/api/auth/login', { body: { email: 'admin@jobmatch.com', password: 'Admin123!' } })
-  await api('/api/matching/interest', { token: company.accessToken, body: { targetUserId: applicant.userId, jobType: JOB_NAME, positive: true } })
+  const [job] = await api('/api/jobs', { token: company.accessToken })
+  await api('/api/matching/interest', { token: company.accessToken, body: { jobId: job.id, targetUserId: applicant.userId, positive: true } })
 
   await test.step('Login', async () => {
     await page.goto('/')
@@ -80,7 +79,7 @@ test('Nur Tastatur: Login, Match, Abgleich und Fragebogen', async ({ page }) => 
     await expect(page.getByRole('heading', { name: 'Jobs für Junior Developer' })).toBeVisible()
   })
 
-  const saved = await api(`/api/questionnaires/${encodeURIComponent(JOB_NAME)}/answers`, { token: applicant.accessToken })
+  const saved = await api(`/api/questionnaires/${encodeURIComponent(JOB_NAME)}/answers`, { token: applicant.token })
   expect(saved.technologies).toContain('Vue')
   expect(saved.lastProject).toBe('Eine kleine Web-App.')
 })

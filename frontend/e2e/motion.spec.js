@@ -1,16 +1,14 @@
 // Reduzierte Bewegung (WCAG 2.3.3): Karten springen ohne Zwischenschritte. Schlägt auch fehl, wenn react-spring
 // doppelt im Build landet, weil die Einstellung aus main.jsx dann die Karten nicht mehr erreicht.
 import { test, expect } from '@playwright/test'
-import { api, applicantAnswers, JOB_NAME } from './api.js'
+import { applicantAnswers, createAccount, JOB_NAME, saveAnswers } from './api.js'
 
 /** Wischt die erste Karte weg und zählt die verschiedenen Positionen auf dem Weg. */
 async function positionsWhileSwiping(page, reducedMotion) {
   const email = `bewegung-${reducedMotion}-${Date.now()}@example.com`
   const password = 'Sicher123!'
-  await api('/api/auth/register', { body: { firstName: 'Bea', lastName: 'Bewegung', email, password } })
-  const { accessToken: token } = await api('/api/auth/login', { body: { email, password } })
-  await api('/api/profile', { token, body: { name: 'Bea Bewegung' } })
-  await api(`/api/questionnaires/${encodeURIComponent(JOB_NAME)}`, { token, body: { answers: applicantAnswers } })
+  const { token } = await createAccount({ email, password, name: 'Bea Bewegung' })
+  await saveAnswers(token, JOB_NAME, applicantAnswers)
 
   await page.emulateMedia({ reducedMotion })
   await page.goto('/')

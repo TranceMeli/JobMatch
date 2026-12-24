@@ -32,7 +32,7 @@ export async function login(page, email, password) {
   await page.getByLabel('E-Mail').fill(email)
   await page.getByLabel('Passwort').fill(password)
   await page.locator('button[type=submit]').click()
-  await expect(page.getByRole('button', { name: /Kontomenü|Default User|TechBau GmbH/ })).toBeVisible()
+  await expect(page.locator('button[aria-haspopup=menu]')).toBeVisible()
 }
 
 export async function logout(page) {

@@ -123,6 +123,12 @@ body {
   #root { max-width: 880px; }
 }
 
+/* Unternehmen haben vier Bereiche: Symbole erst zeigen, wenn neben ihnen auch der Name Platz hat */
+.nav-icon { display: contents; }
+@media (max-width: 1439px) {
+  .nav-icon-wide { display: none; }
+}
+
 button {
   font-family: inherit;
   cursor: pointer;
@@ -186,6 +192,20 @@ input, textarea, select {
   -webkit-font-smoothing: antialiased;
   font-feature-settings: 'liga';
 }
+
+/* Radio ist unsichtbar, deshalb zeigt die Karte den Tastaturfokus */
+.side-choice:has(:focus-visible) {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.dialog::backdrop { background: rgba(18, 26, 66, 0.55); }
+
+/* Kontrollkästchen und Auswahlknöpfe in Markenfarbe */
+.checkbox { width: 20px; height: 20px; flex-shrink: 0; accent-color: var(--color-accent); }
+
+/* Knöpfe auf der Swipe-Karte: Klicks auf das Icon zählen für den Knopf (react-tinder-card prüft das Zielelement) */
+.pressable > * { pointer-events: none; }
 
 .save-error {
   position: fixed;

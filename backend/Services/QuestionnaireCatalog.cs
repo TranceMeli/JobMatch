@@ -6,9 +6,10 @@ public static class QuestionnaireCatalog
 {
     public const string JuniorDeveloper = "Junior Developer";
 
-    private static readonly string[] JobTypes =
+    private static readonly IReadOnlyList<JobTypeDto> JobTypes =
     [
-        JuniorDeveloper
+        new(JuniorDeveloper, "Programmieren, Web, Datenbanken"),
+        .. JobTypeVariants.All.Select(x => new JobTypeDto(x.Name, x.Description)),
     ];
 
     // Kategorien in Anzeigereihenfolge (Fragebogen-Schritte und Antwortenübersicht)
@@ -166,23 +167,41 @@ public static class QuestionnaireCatalog
         Q("culture", "Was sollte ein Bewerber über eure Arbeitskultur wissen?", "text", [], false, Categories.Personal),
     ];
 
-    public static IReadOnlyList<string> GetJobTypes() => JobTypes;
+    // Beide Fragenlisten je Kategorie, einmal beim Start aufgebaut
+    private static readonly Dictionary<string, (IReadOnlyList<QuestionDefinition> Applicant, IReadOnlyList<QuestionDefinition> Company)> Questions =
+        JobTypes.ToDictionary(x => x.Name, x => JobTypeVariants.Find(x.Name) is { } variant
+            ? (Vary(ApplicantQuestions, variant, applicant: true), Vary(CompanyQuestions, variant, applicant: false))
+            : (ApplicantQuestions, CompanyQuestions));
 
-    public static IReadOnlyList<QuestionnaireQuestionDto> GetQuestions(string jobType, bool applicant)
-    {
-        EnsureJobType(jobType);
+    private static IReadOnlyList<QuestionDefinition> Vary(IReadOnlyList<QuestionDefinition> source, JobTypeVariant variant, bool applicant) =>
+        source.Select((question, i) =>
+        {
+            var wording = variant.Wordings.GetValueOrDefault(question.Key);
+            var scale = applicant ? wording?.ApplicantScale : wording?.CompanyScale;
+            // Spiegelfragen mit anderem Schlüssel (z. B. careerSupport) übernehmen die Optionen der Bewerberfrage
+            var options = question.Type is "single" or "multi" && variant.Options.TryGetValue(ApplicantQuestions[i].Key, out var own)
+                ? own
+                : question.Options;
 
-        var source = applicant ? ApplicantQuestions : CompanyQuestions;
+            return question with
+            {
+                Text = (applicant ? wording?.Applicant : wording?.Company) ?? question.Text,
+                Options = options,
+                ScaleMin = scale?.Min ?? question.ScaleMin,
+                ScaleMax = scale?.Max ?? question.ScaleMax,
+            };
+        }).ToList();
 
-        return source
-            .Select(q => new QuestionnaireQuestionDto(q.Key, q.Text, q.Type, q.Options, q.Required, q.Category, q.ScaleMin, q.ScaleMax))
-            .ToList();
-    }
+    public static IReadOnlyList<JobTypeDto> GetJobTypes() => JobTypes;
+
+    public static IReadOnlyList<QuestionnaireQuestionDto> GetQuestions(string jobType, bool applicant) =>
+        GetDefinitions(jobType, applicant).Select(ToDto).ToList();
 
     public static IReadOnlyList<QuestionDefinition> GetDefinitions(string jobType, bool applicant)
     {
         EnsureJobType(jobType);
-        return applicant ? ApplicantQuestions : CompanyQuestions;
+        var questions = Questions[Normalize(jobType)];
+        return applicant ? questions.Applicant : questions.Company;
     }
 
     /// <summary>
@@ -191,25 +210,32 @@ public static class QuestionnaireCatalog
     /// </summary>
     public static IReadOnlyList<MirrorPairDto> GetMirrorPairs(string jobType)
     {
-        EnsureJobType(jobType);
-
-        return ApplicantQuestions
-            .Select((a, i) => new MirrorPairDto(
-                a.Category,
-                ToDto(a),
-                ToDto(CompanyQuestions[i])))
+        var company = GetDefinitions(jobType, applicant: false);
+        return GetDefinitions(jobType, applicant: true)
+            .Select((a, i) => new MirrorPairDto(a.Category, ToDto(a), ToDto(company[i])))
             .ToList();
     }
 
     private static QuestionnaireQuestionDto ToDto(QuestionDefinition q) =>
         new(q.Key, q.Text, q.Type, q.Options, q.Required, q.Category, q.ScaleMin, q.ScaleMax);
 
+    /// <summary>
+    /// Schreibweise aus dem Katalog. ASP.NET Core lässt „%2F“ in Pfadabschnitten kodiert, deshalb hier auflösen („UX/UI Designer“).
+    /// </summary>
+    public static string Normalize(string jobType)
+    {
+        var name = jobType.Replace("%2F", "/", StringComparison.OrdinalIgnoreCase).Trim();
+        return JobTypes.FirstOrDefault(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase))?.Name ?? name;
+    }
+
+    public static bool IsKnown(string? jobType) =>
+        jobType is not null && JobTypes.Any(x => x.Name == Normalize(jobType));
+
+    public static string UnknownMessage(string? jobType) => $"Die Jobkategorie '{jobType}' wird noch nicht unterstützt.";
+
     public static void EnsureJobType(string jobType)
     {
-        if (!JobTypes.Contains(jobType, StringComparer.OrdinalIgnoreCase))
-        {
-            throw new KeyNotFoundException($"Die Jobkategorie '{jobType}' wird noch nicht unterstützt.");
-        }
+        if (!IsKnown(jobType)) throw new KeyNotFoundException(UnknownMessage(jobType));
     }
 
     public sealed record QuestionDefinition(

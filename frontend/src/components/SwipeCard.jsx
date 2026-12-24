@@ -1,6 +1,7 @@
 import { forwardRef } from 'react'
 import TinderCard from 'react-tinder-card'
 import Icon from './Icon'
+import { jobFacts } from '../utils/format'
 
 const styles = {
   // Alle Karten liegen in derselben Grid-Zelle; der Stapel wächst mit der höchsten Karte
@@ -28,6 +29,11 @@ const styles = {
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  top: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' },
+  report: {
+    display: 'inline-flex', alignItems: 'center', gap: '4px', minHeight: '44px', padding: '0 4px', border: 'none',
+    background: 'transparent', color: 'var(--color-text-muted)', fontSize: 'var(--text-sm)',
   },
   title: { fontSize: 'var(--text-2xl)', fontWeight: '600', color: 'var(--color-text-primary)', lineHeight: '1.2' },
   subtitle: { fontSize: 'var(--text-base)', color: 'var(--color-success)', marginTop: '-4px' },
@@ -80,7 +86,7 @@ const styles = {
 }
 
 const SwipeCard = forwardRef(function SwipeCard(
-  { card, isJob, swiped = false },
+  { card, isJob, swiped = false, onReport },
   ref,
 ) {
   return (
@@ -94,12 +100,23 @@ const SwipeCard = forwardRef(function SwipeCard(
         preventSwipe={['up', 'down']}
       >
         <div style={styles.card}>
-          <div style={styles.iconWrap}>
-            <Icon name={isJob ? 'apartment' : 'person'} size={28} />
+          <div style={styles.top}>
+            <div style={styles.iconWrap}>
+              <Icon name={isJob ? 'work' : 'person'} size={28} />
+            </div>
+            {onReport && (
+              // „pressable“: react-tinder-card lässt Klicks und Tippen durch
+              <button type="button" className="pressable" style={styles.report} tabIndex={swiped ? -1 : undefined}
+                aria-label={`${card.name} melden`} onClick={() => onReport(card)}>
+                <Icon name="flag" size={18} />
+                <span>Melden</span>
+              </button>
+            )}
           </div>
 
-          <div style={styles.title}>{isJob ? card.name : card.name}</div>
-          <div style={styles.subtitle}>{card.title || card.jobType}</div>
+          {/* Bei Stellen steht der Jobtitel vorn, bei Bewerbern der Name */}
+          <h2 style={styles.title}>{isJob ? card.title : card.name}</h2>
+          <div style={styles.subtitle}>{isJob ? card.name : card.title || card.jobType}</div>
 
           {card.matchScore != null && (
             <>
@@ -129,7 +146,7 @@ const SwipeCard = forwardRef(function SwipeCard(
           <div style={styles.meta}>
             <span style={styles.location}>
               <Icon name="location_on" size={14} />
-              {card.location || 'Standort nicht angegeben'}
+              {jobFacts(card) || 'Standort nicht angegeben'}
             </span>
           </div>
         </div>

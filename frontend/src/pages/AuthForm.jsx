@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { register, login } from '../api'
 import { useBreakpoint, widthFor } from '../hooks/useBreakpoint'
 import Icon from '../components/Icon'
+import { Field } from '../components/Form'
+import { buttons } from '../components/formStyles'
 
 const styles = {
   screen:    { flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '32px 24px', gap: '20px' },
@@ -14,16 +16,15 @@ const styles = {
   tabActive: { background: 'var(--color-surface)', color: 'var(--color-accent-hover)', fontWeight: '600', boxShadow: '0 1px 3px rgba(0,0,0,0.08)' },
   form:      { width: '100%', display: 'flex', flexDirection: 'column', gap: '14px' },
   splitRow:  { display: 'flex', gap: '10px' },
-  group:     { display: 'flex', flexDirection: 'column', gap: '5px', flex: 1 },
-  label:     { fontSize: 'var(--text-sm)', color: 'var(--color-text-secondary)', fontWeight: '500' },
-  input: {
-    width: '100%', padding: '10px 12px',
-    borderRadius: 'var(--radius)', border: '1px solid var(--color-border-strong)',
-    background: 'var(--color-surface)', color: 'var(--color-text-primary)',
-    fontSize: 'var(--text-base)', outline: 'none',
+  sides:     { border: 'none', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' },
+  legend:    { fontSize: 'var(--text-lg)', fontWeight: '600', color: 'var(--color-text-primary)', marginBottom: '10px' },
+  side: {
+    position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', padding: '16px 10px', textAlign: 'center',
+    borderRadius: '12px', border: '2px solid var(--color-border-strong)', background: 'var(--color-surface)',
+    color: 'var(--color-text-primary)', fontSize: 'var(--text-base)', fontWeight: '600', cursor: 'pointer',
   },
-  inputInvalid: { border: '2px solid var(--color-danger-text)', padding: '9px 11px' },
-  fieldError: { display: 'flex', gap: '4px', alignItems: 'flex-start', fontSize: 'var(--text-sm)', lineHeight: '1.4', color: 'var(--color-danger-text)' },
+  sideActive: { border: '2px solid var(--color-nav-bg)', background: 'var(--color-chip-bg)' },
+  sideCheck: { position: 'absolute', top: '8px', right: '8px', color: 'var(--color-nav-bg)' },
   submitBtn: {
     width: '100%', padding: '12px', borderRadius: 'var(--radius)', border: 'none',
     background: 'var(--color-accent)', color: '#fff',
@@ -31,28 +32,30 @@ const styles = {
   },
 }
 
+export const PASSWORD_RULES = 'Das Passwort braucht mindestens 8 Zeichen, Groß- und Kleinbuchstaben, eine Zahl und ein Sonderzeichen.'
+
 // Übersetzt API-Fehler in eine verständliche Meldung mit Lösungsvorschlag
 function describeError(err, mode) {
   if (err.status === null) return 'Der Server ist nicht erreichbar. Prüfe deine Verbindung oder ob das Backend läuft.'
   if (err.status === 429) return err.message // nennt die Wartezeit in Sekunden
   if (mode === 'login' && err.status === 401) return 'E-Mail oder Passwort stimmt nicht. Prüfe deine Eingabe oder registriere dich.'
   if (mode === 'register' && /already registered/i.test(err.message)) return 'Für diese E-Mail gibt es schon ein Konto. Melde dich stattdessen an.'
-  if (mode === 'register' && err.status === 400) return 'Das Passwort muss mindestens 8 Zeichen lang sein.'
+  if (mode === 'register' && err.status === 400) {
+    // Eigene Hinweise der API übernehmen; ohne Text liegt es an den Passwortregeln
+    return err.message === 'Anfrage fehlgeschlagen' ? PASSWORD_RULES : err.message
+  }
   return 'Das hat nicht geklappt. Versuche es gleich noch einmal.'
 }
 
-function FieldError({ id, message }) {
-  if (!message) return null
-  return (
-    <div id={id} style={styles.fieldError}>
-      <Icon name="error" size={16} />
-      <span>{message}</span>
-    </div>
-  )
-}
+const SIDES = [
+  { value: 'applicant', label: 'Ich suche einen Job', icon: 'person' },
+  { value: 'company', label: 'Wir stellen ein', icon: 'apartment' },
+]
 
-export default function AuthForm({ onAuthenticated }) {
+export default function AuthForm({ onAuthenticated, onUnconfirmed, onForgotPassword }) {
   const [mode, setMode] = useState('login') // 'login' | 'register'
+  const [accountType, setAccountType] = useState('applicant')
+  const [companyName, setCompanyName] = useState('')
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
   const [email, setEmail] = useState('')
@@ -65,6 +68,7 @@ export default function AuthForm({ onAuthenticated }) {
 
   function validate() {
     const next = {}
+    if (mode === 'register' && accountType === 'company' && !companyName.trim()) next.companyName = 'Gib den Namen des Unternehmens ein.'
     if (mode === 'register' && !firstName.trim()) next.firstName = 'Gib deinen Vornamen ein.'
     if (mode === 'register' && !lastName.trim()) next.lastName = 'Gib deinen Nachnamen ein.'
     if (!email.trim()) next.email = 'Gib deine E-Mail-Adresse ein.'
@@ -86,11 +90,20 @@ export default function AuthForm({ onAuthenticated }) {
     setLoading(true)
     try {
       if (mode === 'register') {
-        await register({ firstName, lastName, email, password })
+        await register({
+          firstName, lastName, email, password, accountType,
+          companyName: accountType === 'company' ? companyName : undefined,
+        })
+        onUnconfirmed(email)
+        return
       }
       const session = await login({ email, password })
       onAuthenticated(session)
     } catch (err) {
+      if (err.code === 'email_unconfirmed') {
+        onUnconfirmed(email)
+        return
+      }
       // Login-Fehler gehören zum Passwort-Feld, Registrierungsfehler je nach Ursache
       const message = describeError(err, mode)
       const field = /E-Mail/.test(message) && mode === 'register' ? 'email' : 'password'
@@ -107,20 +120,7 @@ export default function AuthForm({ onAuthenticated }) {
   }
 
   function field(name, label, props) {
-    const errorId = `auth-${name}-error`
-    return (
-      <div style={styles.group}>
-        <label htmlFor={`auth-${name}`} style={styles.label}>{label}</label>
-        <input
-          id={`auth-${name}`}
-          style={{ ...styles.input, ...(errors[name] ? styles.inputInvalid : {}) }}
-          aria-invalid={errors[name] ? 'true' : undefined}
-          aria-describedby={errors[name] ? errorId : undefined}
-          {...props}
-        />
-        <FieldError id={errorId} message={errors[name]} />
-      </div>
-    )
+    return <Field id={`auth-${name}`} label={label} error={errors[name]} {...props} />
   }
 
   return (
@@ -137,6 +137,26 @@ export default function AuthForm({ onAuthenticated }) {
       </div>
 
       <form noValidate onSubmit={handleSubmit} style={{ ...styles.form, maxWidth: `${formWidth}px` }}>
+        {mode === 'register' && (
+          <fieldset style={styles.sides}>
+            <legend style={styles.legend}>Was möchtest du tun?</legend>
+            {SIDES.map(({ value, label, icon }) => (
+              <label key={value} className="side-choice" style={{ ...styles.side, ...(accountType === value ? styles.sideActive : {}) }}>
+                <input type="radio" name="accountType" className="sr-only" value={value}
+                  checked={accountType === value} onChange={() => setAccountType(value)} />
+                <Icon name={icon} size={28} />
+                {label}
+                {accountType === value && <span style={styles.sideCheck}><Icon name="check_circle" size={20} /></span>}
+              </label>
+            ))}
+          </fieldset>
+        )}
+
+        {mode === 'register' && accountType === 'company' && field('companyName', 'Unternehmen', {
+          type: 'text', autoComplete: 'organization', value: companyName,
+          onChange: (e) => setCompanyName(e.target.value), placeholder: 'z.B. Nordlicht GmbH',
+        })}
+
         {mode === 'register' && (
           <div style={styles.splitRow}>
             {field('firstName', 'Vorname', {
@@ -157,7 +177,7 @@ export default function AuthForm({ onAuthenticated }) {
 
         {field('password', 'Passwort', {
           type: 'password', autoComplete: mode === 'register' ? 'new-password' : 'current-password', value: password,
-          onChange: (e) => setPassword(e.target.value), placeholder: mode === 'register' ? 'mind. 8 Zeichen' : '',
+          onChange: (e) => setPassword(e.target.value), hint: mode === 'register' ? 'Mindestens 8 Zeichen, mit Groß- und Kleinbuchstaben, Zahl und Sonderzeichen.' : undefined,
         })}
 
         <button type="submit" style={styles.submitBtn} disabled={loading} aria-busy={loading}
@@ -165,8 +185,14 @@ export default function AuthForm({ onAuthenticated }) {
           onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'var(--color-accent)')}>
           {loading
             ? (mode === 'register' ? 'Konto wird erstellt …' : 'Anmeldung läuft …')
-            : (mode === 'register' ? 'Konto erstellen' : 'Anmelden')}
+            : (mode === 'login' ? 'Anmelden' : accountType === 'company' ? 'Unternehmenskonto erstellen' : 'Konto erstellen')}
         </button>
+
+        {mode === 'login' && (
+          <button type="button" style={{ ...buttons.link, alignSelf: 'center' }} onClick={() => onForgotPassword(email)}>
+            Passwort vergessen?
+          </button>
+        )}
       </form>
     </div>
   )

@@ -36,7 +36,9 @@ const styles = {
     fontSize: 'var(--text-base)',
     fontWeight: '500',
     transition: 'background-color var(--duration-fast)',
+    whiteSpace: 'nowrap',
   },
+  linkCompact: { padding: '0 8px', gap: '4px' },
   linkActive: {
     background: 'var(--color-nav-active-bg)',
     color: 'var(--color-nav-active-text)',
@@ -46,15 +48,16 @@ const styles = {
     minWidth: '18px',
     padding: '0 5px',
     borderRadius: '9px',
-    background: 'var(--color-accent)',
-    color: '#fff',
+    background: 'var(--color-surface)',
+    color: 'var(--color-nav-bg)',
     fontSize: 'var(--text-xs)',
     fontWeight: '700',
     lineHeight: '18px',
     textAlign: 'center',
   },
-  accountWrap: { position: 'relative' },
+  accountWrap: { position: 'relative', minWidth: '40px' },
   account: {
+    maxWidth: '100%',
     display: 'flex',
     alignItems: 'center',
     gap: '8px',
@@ -66,6 +69,8 @@ const styles = {
     color: '#fff',
     fontSize: 'var(--text-sm)',
   },
+  // Lange Namen kürzen, statt die Leiste umzubrechen; der volle Name steht als Tooltip und auf der Profilseite
+  accountName: { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
   avatar: {
     width: '32px',
     height: '32px',
@@ -112,7 +117,8 @@ const styles = {
     right: 0,
     bottom: 0,
     display: 'grid',
-    gridTemplateColumns: 'repeat(4, 1fr)',
+    gridAutoFlow: 'column',
+    gridAutoColumns: '1fr',
     background: 'var(--color-nav-bg)',
     zIndex: 10,
   },
@@ -140,7 +146,7 @@ function getInitials(name = '') {
   return name.split(' ').filter(Boolean).map((w) => w[0]).join('').toUpperCase().slice(0, 2) || '?'
 }
 
-function AccountMenu({ userName, compact, onProfile, onLogout }) {
+function AccountMenu({ userName, compact, onProfile, onAccount, onLogout }) {
   const [open, setOpen] = useState(false)
   const wrapRef = useRef(null)
   const firstItemRef = useRef(null)
@@ -184,7 +190,7 @@ function AccountMenu({ userName, compact, onProfile, onLogout }) {
         <span style={styles.avatar}>{getInitials(userName)}</span>
         {!compact && (
           <>
-            <span>{userName || 'Mein Konto'}</span>
+            <span style={styles.accountName} title={userName}>{userName || 'Mein Konto'}</span>
             <Icon name={open ? 'expand_less' : 'expand_more'} size={18} />
           </>
         )}
@@ -198,6 +204,13 @@ function AccountMenu({ userName, compact, onProfile, onLogout }) {
             onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}>
             <Icon name="person" size={20} />
             Mein Profil
+          </button>
+          <button type="button" role="menuitem" style={styles.menuItem}
+            onClick={() => choose(onAccount)}
+            onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--color-bg)')}
+            onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}>
+            <Icon name="manage_accounts" size={20} />
+            Daten und Konto
           </button>
           <div style={styles.menuDivider} />
           <button type="button" role="menuitem" style={{ ...styles.menuItem, color: 'var(--color-danger-text)' }}
@@ -216,7 +229,9 @@ function AccountMenu({ userName, compact, onProfile, onLogout }) {
 export default function Navbar({
   view,
   setView,
-  matchCount,
+  newMatches,
+  isCompany = false,
+  onAccount,
   userName,
   onLogout,
   onHome,
@@ -224,10 +239,12 @@ export default function Navbar({
 }) {
   const breakpoint = useBreakpoint()
   const isMobile = breakpoint === 'mobile'
+  const tight = isCompany && breakpoint === 'tablet' // vier Bereiche brauchen auf dem Tablet jeden Platz
 
   const items = [
     { key: 'discover', label: 'Entdecken', icon: 'style', active: view === 'swipe', onClick: onHome },
-    { key: 'matches', label: 'Matches', icon: 'handshake', active: view === 'matches' || view === 'compare', onClick: () => setView('matches'), count: matchCount },
+    ...(isCompany ? [{ key: 'jobs', label: 'Stellen', icon: 'work', active: view === 'jobs' || view === 'job-form', onClick: () => setView('jobs') }] : []),
+    { key: 'matches', label: 'Matches', icon: 'handshake', active: view === 'matches' || view === 'compare', onClick: () => setView('matches'), count: newMatches },
     {
       key: 'questions',
       label: isMobile ? 'Fragen' : 'Fragebogen',
@@ -250,7 +267,7 @@ export default function Navbar({
       <>
         <header style={styles.nav}>
           {logo}
-          <AccountMenu userName={userName} compact onProfile={() => setView('profile-card')} onLogout={onLogout} />
+          <AccountMenu userName={userName} compact onProfile={() => setView('profile-card')} onAccount={onAccount} onLogout={onLogout} />
         </header>
 
         <nav style={styles.tabBar} aria-label="Hauptnavigation">
@@ -265,7 +282,7 @@ export default function Navbar({
               <span style={{ position: 'relative' }}>
                 <Icon name={item.icon} size={24} />
                 {item.count > 0 && (
-                  <span style={{ ...styles.count, position: 'absolute', top: '-4px', right: '-12px' }}>{item.count}</span>
+                  <span style={{ ...styles.count, position: 'absolute', top: '-4px', right: '-12px' }}>{item.count}<span className="sr-only"> neu</span></span>
                 )}
               </span>
               {item.label}
@@ -285,22 +302,22 @@ export default function Navbar({
           <button
             key={item.key}
             type="button"
-            style={{ ...styles.link, ...(item.active ? styles.linkActive : {}) }}
+            style={{ ...styles.link, ...(tight ? styles.linkCompact : {}), ...(item.active ? styles.linkActive : {}) }}
             aria-current={item.active ? 'page' : undefined}
             onClick={item.onClick}
             onMouseEnter={(e) => !item.active && (e.currentTarget.style.background = 'rgba(149, 204, 221, 0.18)')}
             onMouseLeave={(e) => !item.active && (e.currentTarget.style.background = 'transparent')}
           >
-            <Icon name={item.icon} size={20} />
+            <span className={isCompany ? 'nav-icon nav-icon-wide' : 'nav-icon'}><Icon name={item.icon} size={20} /></span>
             {item.label}
             {item.count > 0 && (
-              <span style={styles.count}>{item.count}</span>
+              <span style={styles.count}>{item.count}{isCompany ? <span className="sr-only"> neu</span> : ' neu'}</span>
             )}
           </button>
         ))}
       </nav>
 
-      <AccountMenu userName={userName} compact={breakpoint !== 'desktop'} onProfile={() => setView('profile-card')} onLogout={onLogout} />
+      <AccountMenu userName={userName} compact={breakpoint !== 'desktop'} onProfile={() => setView('profile-card')} onAccount={onAccount} onLogout={onLogout} />
     </header>
   )
 }

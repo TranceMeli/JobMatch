@@ -1,5 +1,6 @@
 // Kompletter Weg einer neuen Bewerberin: Konto, Profil, Jobkategorie, Fragebogen, erste Karte.
 import { test, expect } from '@playwright/test'
+import { createAccount, mailLink } from './api.js'
 import { expectAccessible } from './helpers.js'
 
 test('Registrierung: vom neuen Konto bis zur ersten Karte', async ({ page }) => {
@@ -12,6 +13,18 @@ test('Registrierung: vom neuen Konto bis zur ersten Karte', async ({ page }) => 
   await page.getByLabel('E-Mail').fill(email)
   await page.getByLabel('Passwort').fill('Sicher123!')
   await page.getByRole('button', { name: 'Konto erstellen' }).click()
+
+  // Adresse über das Test-Postfach bestätigen, danach anmelden
+  await expect(page.getByRole('heading', { name: 'Bestätige deine E-Mail' })).toBeVisible()
+  await expectAccessible(page, 'E-Mail bestätigen')
+  await page.getByRole('button', { name: 'Test-Postfach öffnen' }).click()
+  await expectAccessible(page, 'Test-Postfach')
+  await page.getByRole('listitem').filter({ hasText: email }).getByRole('link', { name: 'E-Mail-Adresse bestätigen' }).click()
+  await expect(page.getByRole('heading', { name: 'E-Mail-Adresse bestätigt' })).toBeVisible()
+  await page.getByRole('button', { name: 'Zur Anmeldung' }).click()
+  await page.getByLabel('E-Mail').fill(email)
+  await page.getByLabel('Passwort').fill('Sicher123!')
+  await page.locator('button[type=submit]').click()
 
   // Ohne Profil führt die App zuerst zum Profilformular
   await expect(page.getByRole('heading', { level: 1, name: 'Dein Bewerberprofil' })).toBeVisible()
@@ -62,4 +75,27 @@ test('Registrierung: vom neuen Konto bis zur ersten Karte', async ({ page }) => 
   await page.reload()
   await expect(page.getByText('TechBau GmbH').first()).toBeVisible()
   await expect(page.getByRole('button', { name: /Nele Neumann/ })).toBeVisible()
+})
+
+test('Passwort vergessen: neues Passwort über den Link aus dem Test-Postfach', async ({ page }) => {
+  const email = `vergesslich-${Date.now()}@example.com`
+  await createAccount({ email, password: 'Sicher123!', name: 'Vera Vergesslich' })
+
+  await page.goto('/')
+  await page.getByLabel('E-Mail').fill(email)
+  await page.getByRole('button', { name: 'Passwort vergessen?' }).click()
+  await expectAccessible(page, 'Passwort vergessen')
+  await page.getByRole('button', { name: 'Link anfordern' }).click()
+  await expect(page.getByText(/Falls es ein Konto mit dieser Adresse gibt/)).toBeVisible()
+
+  await page.goto(await mailLink(email))
+  await page.getByLabel('Neues Passwort').fill('NochSicherer1!')
+  await expectAccessible(page, 'Neues Passwort')
+  await page.getByRole('button', { name: 'Passwort speichern' }).click()
+  await page.getByRole('button', { name: 'Zur Anmeldung' }).click()
+
+  await page.getByLabel('E-Mail').fill(email)
+  await page.getByLabel('Passwort').fill('NochSicherer1!')
+  await page.locator('button[type=submit]').click()
+  await expect(page.getByRole('heading', { name: 'Welche Stelle suchst du?' })).toBeVisible()
 })

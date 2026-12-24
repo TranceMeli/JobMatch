@@ -59,19 +59,20 @@ public class MirrorAndComparisonTests : IClassFixture<JobMatchFactory>
         await company.SaveAnswersAsync(Answers.Merge(Answers.CompanyRequired(), Answers.CompanyOptional()));
 
         var companyId = (await company.GetJsonAsync("/api/auth/me")).GetProperty("id").GetString()!;
+        var jobId = await company.DemoJobIdAsync();
         var userId = (await user.GetJsonAsync("/api/auth/me")).GetProperty("id").GetString()!;
 
         // Noch kein Match -> Antworten der Gegenseite bleiben verborgen
-        Assert.Equal(HttpStatusCode.NotFound, (await user.GetAsync($"/api/matching/compare?targetUserId={companyId}&jobType={Job}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await user.GetAsync($"/api/matching/compare?targetUserId={companyId}&jobId={jobId}")).StatusCode);
 
         // Nur einseitiges Interesse reicht nicht
-        await user.PostAsJsonAsync("/api/matching/interest", new { targetUserId = companyId, jobType = "Junior Developer", positive = true });
-        Assert.Equal(HttpStatusCode.NotFound, (await user.GetAsync($"/api/matching/compare?targetUserId={companyId}&jobType={Job}")).StatusCode);
+        await user.LikeAsync(jobId);
+        Assert.Equal(HttpStatusCode.NotFound, (await user.GetAsync($"/api/matching/compare?targetUserId={companyId}&jobId={jobId}")).StatusCode);
 
-        await company.PostAsJsonAsync("/api/matching/interest", new { targetUserId = userId, jobType = "Junior Developer", positive = true });
+        await company.LikeAsync(jobId, userId);
 
-        var fromUser = await user.GetJsonAsync($"/api/matching/compare?targetUserId={companyId}&jobType={Job}");
-        var fromCompany = await company.GetJsonAsync($"/api/matching/compare?targetUserId={userId}&jobType={Job}");
+        var fromUser = await user.GetJsonAsync($"/api/matching/compare?targetUserId={companyId}&jobId={jobId}");
+        var fromCompany = await company.GetJsonAsync($"/api/matching/compare?targetUserId={userId}&jobId={jobId}");
 
         Assert.InRange(fromUser.GetProperty("score").GetInt32(), 1, 100);
         Assert.Equal(fromUser.GetProperty("score").GetInt32(), fromCompany.GetProperty("score").GetInt32());
@@ -89,7 +90,7 @@ public class MirrorAndComparisonTests : IClassFixture<JobMatchFactory>
     [Fact]
     public async Task Vergleich_ohne_Anmeldung_ist_nicht_erreichbar()
     {
-        var response = await _factory.CreateHttpsClient().GetAsync($"/api/matching/compare?targetUserId=x&jobType={Job}");
+        var response = await _factory.CreateHttpsClient().GetAsync($"/api/matching/compare?targetUserId=x&jobId=1");
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }

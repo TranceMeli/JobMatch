@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using RefreshTokens.Api.Data.SeedData;
 using RefreshTokens.Api.Entities;
 
@@ -6,20 +7,24 @@ namespace RefreshTokens.Api.Data;
 
 public static class DbSeeder
 {
+    /// <summary>Die Rollen braucht jede Umgebung, sonst schlägt die Registrierung fehl.</summary>
+    public static async Task EnsureRolesAsync(IServiceProvider services)
+    {
+        using var scope = services.CreateScope();
+        var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
+
+        foreach (var role in Roles.All)
+        {
+            if (!await roleManager.RoleExistsAsync(role))
+                await roleManager.CreateAsync(new IdentityRole(role));
+        }
+    }
+
     public static async Task SeedAsync(IServiceProvider services)
     {
         using var scope = services.CreateScope();
         var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-        var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-
-        foreach (var role in new[] { Roles.Admin, Roles.User })
-        {
-            if (!await roleManager.RoleExistsAsync(role))
-            {
-                await roleManager.CreateAsync(new IdentityRole(role));
-            }
-        }
 
         const string adminEmail = "admin@jobmatch.com";
         var admin = await userManager.FindByEmailAsync(adminEmail);
@@ -35,7 +40,7 @@ public static class DbSeeder
             };
 
             await userManager.CreateAsync(admin, "Admin123!");
-            await userManager.AddToRoleAsync(admin, Roles.Admin);
+            await userManager.AddToRoleAsync(admin, Roles.Company);
         }
 
         const string userEmail = "user@jobmatch.com";
@@ -56,6 +61,12 @@ public static class DbSeeder
 
         await SeedProfileAsync(db, admin.Id, CompanyProfileSeed.ProfileName, CompanyProfileSeed.BuildDataJson());
         await SeedProfileAsync(db, user.Id, ApplicantProfileSeed.ProfileName, ApplicantProfileSeed.BuildDataJson());
+
+        if (!await db.JobPostings.AnyAsync(x => x.CompanyUserId == admin.Id))
+        {
+            db.JobPostings.Add(CompanyProfileSeed.BuildJob(admin.Id));
+            await db.SaveChangesAsync();
+        }
     }
 
     private static async Task SeedProfileAsync(AppDbContext db, string userId, string name, string dataJson)

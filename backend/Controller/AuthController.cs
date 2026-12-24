@@ -1,4 +1,5 @@
-﻿using System.IdentityModel.Tokens.Jwt;
+using System.IdentityModel.Tokens.Jwt;
+using System.Net.Mail;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
@@ -10,6 +11,7 @@ using RefreshTokens.Api.Auth;
 using RefreshTokens.Api.Data;
 using RefreshTokens.Api.Entities;
 using RefreshTokens.Api.Models;
+using RefreshTokens.Api.Services;
 
 namespace RefreshTokens.Api.Controllers;
 
@@ -23,23 +25,39 @@ public class AuthController : ControllerBase
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly ITokenService _tokenService;
     private readonly JwtSettings _jwtSettings;
+    private readonly IEmailSender _email;
+    private readonly FrontendLinks _links;
 
     public AuthController(
         AppDbContext db,
         UserManager<ApplicationUser> userManager,
         ITokenService tokenService,
-        IOptions<JwtSettings> jwtSettings)
+        IOptions<JwtSettings> jwtSettings,
+        IEmailSender email,
+        FrontendLinks links)
     {
         _db = db;
         _userManager = userManager;
         _tokenService = tokenService;
         _jwtSettings = jwtSettings.Value;
+        _email = email;
+        _links = links;
     }
 
     [HttpPost("register")]
     [EnableRateLimiting(RateLimitPolicy)]
     public async Task<IActionResult> Register(RegisterRequest request)
     {
+        var isCompany = request.AccountType == "company";
+        if (!isCompany && request.AccountType is not (null or "applicant"))
+            return BadRequest(new { error = "Wähle, ob du einen Job suchst oder ob ihr einstellt." });
+
+        if (isCompany && string.IsNullOrWhiteSpace(request.CompanyName))
+            return BadRequest(new { error = "Gib den Namen des Unternehmens ein." });
+
+        if (!MailAddress.TryCreate(request.Email, out var address) || address.Address != request.Email)
+            return BadRequest(new { error = "Gib eine gültige E-Mail-Adresse ein." });
+
         if (await _userManager.FindByEmailAsync(request.Email) is not null)
         {
             return BadRequest($"Email '{request.Email}' is already registered.");
@@ -59,7 +77,16 @@ public class AuthController : ControllerBase
             return BadRequest(result.Errors.Select(e => e.Description));
         }
 
-        await _userManager.AddToRoleAsync(user, Roles.User);
+        // Die Rolle folgt nur aus der Kontoart; Admin lässt sich so nicht anfordern
+        await _userManager.AddToRoleAsync(user, isCompany ? Roles.Company : Roles.User);
+
+        if (isCompany)
+        {
+            _db.Profiles.Add(new Profile { UserId = user.Id, Name = request.CompanyName!.Trim(), UpdatedAt = DateTime.UtcNow });
+            await _db.SaveChangesAsync();
+        }
+
+        await SendConfirmationAsync(user);
         return Ok($"User '{request.Email}' registered successfully.");
     }
 
@@ -73,7 +100,89 @@ public class AuthController : ControllerBase
             return Unauthorized();
         }
 
+        // Erst nach dem richtigen Passwort, sonst verriete die Antwort, welche Adressen registriert sind
+        if (!user.EmailConfirmed)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden,
+                new { error = "Bestätige zuerst deine E-Mail-Adresse.", code = "email_unconfirmed" });
+        }
+
         return await IssueTokensAsync(user);
+    }
+
+    [HttpPost("confirm-email")]
+    [EnableRateLimiting(RateLimitPolicy)]
+    public async Task<IActionResult> ConfirmEmail(ConfirmEmailRequest request)
+    {
+        var user = await _userManager.FindByIdAsync(request.UserId);
+        if (user is { EmailConfirmed: true })
+            return NoContent(); // Link doppelt geöffnet
+
+        if (user is null || !(await _userManager.ConfirmEmailAsync(user, request.Token)).Succeeded)
+            return BadRequest(new { error = InvalidLink });
+
+        return NoContent();
+    }
+
+    /// <summary>Antwortet immer gleich, damit sich nicht herausfinden lässt, welche Adressen registriert sind.</summary>
+    [HttpPost("resend-confirmation")]
+    [EnableRateLimiting(RateLimitPolicy)]
+    public async Task<IActionResult> ResendConfirmation(EmailRequest request)
+    {
+        var user = await _userManager.FindByEmailAsync(request.Email);
+        if (user is { EmailConfirmed: false })
+            await SendConfirmationAsync(user);
+
+        return NoContent();
+    }
+
+    /// <summary>Antwortet immer gleich, siehe <see cref="ResendConfirmation"/>.</summary>
+    [HttpPost("forgot-password")]
+    [EnableRateLimiting(RateLimitPolicy)]
+    public async Task<IActionResult> ForgotPassword(EmailRequest request)
+    {
+        var user = await _userManager.FindByEmailAsync(request.Email);
+        if (user is not null)
+        {
+            var token = await _userManager.GeneratePasswordResetTokenAsync(user);
+            await _email.SendAsync(new EmailMessage(
+                user.Email!,
+                "Passwort zurücksetzen",
+                "Du hast einen Link angefordert, um dein Passwort zurückzusetzen. Er gilt 24 Stunden. Warst du das nicht, ignoriere diese E-Mail.",
+                "Neues Passwort festlegen",
+                _links.Build(Request, TokenFragment("passwort-zuruecksetzen", user, token))));
+        }
+
+        return NoContent();
+    }
+
+    [HttpPost("reset-password")]
+    [EnableRateLimiting(RateLimitPolicy)]
+    public async Task<IActionResult> ResetPassword(ResetPasswordRequest request)
+    {
+        var user = await _userManager.FindByIdAsync(request.UserId);
+        if (user is null)
+            return BadRequest(new { error = InvalidLink });
+
+        var result = await _userManager.ResetPasswordAsync(user, request.Token, request.NewPassword);
+        if (!result.Succeeded)
+        {
+            var invalidToken = result.Errors.Any(e => e.Code == nameof(IdentityErrorDescriber.InvalidToken));
+            return BadRequest(new
+            {
+                error = invalidToken
+                    ? InvalidLink
+                    : "Das Passwort braucht mindestens 8 Zeichen, Groß- und Kleinbuchstaben, eine Zahl und ein Sonderzeichen."
+            });
+        }
+
+        // Der Link kam per E-Mail an, damit ist die Adresse bestätigt
+        user.EmailConfirmed = true;
+        await _userManager.UpdateAsync(user);
+
+        // Überall abmelden: Wer das alte Passwort kannte, soll nicht angemeldet bleiben
+        await RevokeAllActiveTokensAsync(user.Id);
+        return NoContent();
     }
 
     [HttpPost("refresh")]
@@ -166,8 +275,25 @@ public class AuthController : ControllerBase
             email = user.Email,
             firstName = user.FirstName,
             lastName = user.LastName,
+            notifyOnMatch = user.NotifyOnMatch,
             roles,
         });
+    }
+
+    private const string InvalidLink = "Dieser Link ist ungültig oder abgelaufen. Fordere einen neuen an.";
+
+    private static string TokenFragment(string page, ApplicationUser user, string token) =>
+        $"{page}?uid={Uri.EscapeDataString(user.Id)}&token={Uri.EscapeDataString(token)}";
+
+    private async Task SendConfirmationAsync(ApplicationUser user)
+    {
+        var token = await _userManager.GenerateEmailConfirmationTokenAsync(user);
+        await _email.SendAsync(new EmailMessage(
+            user.Email!,
+            "Bestätige deine E-Mail-Adresse",
+            "Willkommen bei JobMatch! Bestätige deine E-Mail-Adresse, danach kannst du dich anmelden. Der Link gilt 24 Stunden.",
+            "E-Mail-Adresse bestätigen",
+            _links.Build(Request, TokenFragment("email-bestaetigen", user, token))));
     }
 
     private async Task<IActionResult> IssueTokensAsync(ApplicationUser user)

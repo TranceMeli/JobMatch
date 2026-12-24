@@ -37,15 +37,27 @@ public class SecurityTests : IClassFixture<JobMatchFactory>
         { "POST", $"/api/questionnaires/{Job}" },
         { "GET", $"/api/matching/candidates?jobType={Job}" },
         { "POST", "/api/matching/interest" },
-        { "DELETE", $"/api/matching/interest?targetUserId=x&jobType={Job}" },
+        { "DELETE", "/api/matching/interest?targetUserId=x&jobId=1" },
         { "GET", "/api/matching/matches" },
+        { "POST", "/api/matching/matches/seen" },
+        { "GET", "/api/jobs" },
+        { "POST", "/api/jobs" },
+        { "PUT", "/api/jobs/1" },
+        { "PUT", "/api/jobs/1/active" },
+        { "PUT", "/api/account/settings" },
+        { "GET", "/api/account/export" },
+        { "POST", "/api/account/delete" },
+        { "POST", "/api/safety/reports" },
+        { "GET", "/api/safety/blocks" },
+        { "POST", "/api/safety/blocks" },
+        { "DELETE", "/api/safety/blocks/x" },
         { "GET", "/api/secured" },
     };
 
     private static HttpRequestMessage Request(string method, string url, string? token = null)
     {
         var request = new HttpRequestMessage(new HttpMethod(method), url);
-        if (method is "POST") request.Content = JsonContent.Create(new { });
+        if (method is "POST" or "PUT") request.Content = JsonContent.Create(new { });
         if (token is not null) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         return request;
     }
@@ -116,6 +128,7 @@ public class SecurityTests : IClassFixture<JobMatchFactory>
             new { firstName = "Eva", lastName = "Test", email = "eva@beispiel.de", password = "Passwort123!", roles = new[] { "Admin" } });
         Assert.Equal(HttpStatusCode.OK, register.StatusCode);
 
+        await client.PostAsJsonAsync("/api/auth/confirm-email", await client.TokenFromMailAsync("eva@beispiel.de"));
         await client.LoginAsync("eva@beispiel.de", "Passwort123!");
         var me = await client.GetJsonAsync("/api/auth/me");
 
@@ -216,8 +229,7 @@ public class ProfileTests : IClassFixture<JobMatchFactory>
     public async Task Neues_Konto_hat_noch_kein_Profil()
     {
         var client = _factory.CreateHttpsClient();
-        await client.PostAsJsonAsync("/api/auth/register", new { firstName = "Neu", lastName = "Konto", email = "neu@beispiel.de", password = "Passwort123!" });
-        await client.LoginAsync("neu@beispiel.de", "Passwort123!");
+        await client.RegisterAndLoginAsync("neu@beispiel.de");
 
         var response = await client.GetAsync("/api/profile");
 
@@ -286,11 +298,9 @@ public class MatchingEdgeCaseTests : IClassFixture<JobMatchFactory>
     private async Task<(HttpClient Client, string Id)> NewApplicantAsync(string email, bool withQuestionnaire)
     {
         var client = _factory.CreateHttpsClient();
-        await client.PostAsJsonAsync("/api/auth/register", new { firstName = "Zweite", lastName = "Bewerberin", email, password = "Passwort123!" });
-        await client.LoginAsync(email, "Passwort123!");
+        var id = await client.RegisterAndLoginAsync(email);
         await client.PostAsJsonAsync("/api/profile", new { name = "Zweite Bewerberin" });
         if (withQuestionnaire) await client.SaveAnswersAsync(Answers.ApplicantRequired());
-        var id = (await client.GetJsonAsync("/api/auth/me")).GetProperty("id").GetString()!;
         return (client, id);
     }
 
@@ -313,8 +323,10 @@ public class MatchingEdgeCaseTests : IClassFixture<JobMatchFactory>
         await user.SaveAnswersAsync(Answers.ApplicantRequired());
         var (_, otherApplicantId) = await NewApplicantAsync("bewerberin2@beispiel.de", withQuestionnaire: true);
 
-        var response = await user.PostAsJsonAsync("/api/matching/interest",
-            new { targetUserId = otherApplicantId, jobType = "Junior Developer", positive = true });
+        var company = _factory.CreateHttpsClient();
+        await company.LoginAsync(CompanyEmail, CompanyPassword);
+
+        var response = await user.LikeAsync(await company.DemoJobIdAsync(), otherApplicantId);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Contains("Nur Bewerber und Unternehmen", await ErrorOf(response));
@@ -330,10 +342,11 @@ public class MatchingEdgeCaseTests : IClassFixture<JobMatchFactory>
         await user.SaveAnswersAsync(Answers.ApplicantRequired());
         await company.SaveAnswersAsync(Answers.CompanyRequired());
         var companyId = (await company.GetJsonAsync("/api/auth/me")).GetProperty("id").GetString();
+        var jobId = await company.DemoJobIdAsync();
 
         for (var i = 0; i < 3; i++)
         {
-            var like = await user.PostAsJsonAsync("/api/matching/interest", new { targetUserId = companyId, jobType = "Junior Developer", positive = i != 1 });
+            var like = await user.LikeAsync(jobId, positive: i != 1);
             Assert.Equal(HttpStatusCode.OK, like.StatusCode);
         }
 
@@ -360,7 +373,7 @@ public class MatchingEdgeCaseTests : IClassFixture<JobMatchFactory>
         var client = _factory.CreateHttpsClient();
         await client.LoginAsync(UserEmail, UserPassword);
 
-        var response = await client.DeleteAsync($"/api/matching/interest?targetUserId=gibt-es-nicht&jobType={Job}");
+        var response = await client.DeleteAsync($"/api/matching/interest?targetUserId=gibt-es-nicht&jobId=1");
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }

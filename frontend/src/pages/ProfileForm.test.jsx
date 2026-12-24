@@ -99,13 +99,11 @@ describe('ProfileForm – Unternehmensprofil', () => {
     render(<ProfileForm role="Company" onSubmit={vi.fn()} />)
 
     for (const label of [
-      'Unternehmensname *', 'Branche', 'Standorte', 'Gesuchte Stelle', 'Gesuchte Skills',
-      'Gehalt minimum (€ / Jahr)', 'Gehalt maximum (€ / Jahr)', 'Benefits', 'Unternehmens-Pitch',
+      'Unternehmensname *', 'Branche', 'Standorte', 'Benefits', 'Unternehmens-Pitch',
     ]) {
       expect(screen.getByLabelText(label)).toBeInTheDocument()
     }
     expect(screen.getByRole('group', { name: 'Unternehmensgröße' })).toBeInTheDocument()
-    expect(screen.getByRole('group', { name: 'Erforderliche Erfahrung' })).toBeInTheDocument()
     expect(screen.getByRole('group', { name: 'Remote-Optionen' })).toBeInTheDocument()
     expect(screen.queryByLabelText('Vollständiger Name *')).not.toBeInTheDocument()
   })
@@ -128,24 +126,18 @@ describe('ProfileForm – Unternehmensprofil', () => {
     await userEvent.type(screen.getByLabelText('Unternehmensname *'), 'TechBau GmbH')
     await userEvent.type(screen.getByLabelText('Branche'), 'Software')
     await userEvent.click(within(screen.getByRole('group', { name: 'Unternehmensgröße' })).getByRole('button', { name: '11-50' }))
-    await userEvent.type(screen.getByLabelText('Gesuchte Stelle'), 'Frontend Developer')
-    await userEvent.type(screen.getByLabelText('Gesuchte Skills'), 'TypeScript{Enter}')
+    await userEvent.type(screen.getByLabelText('Benefits'), 'Jobticket{Enter}')
     const remote = screen.getByRole('group', { name: 'Remote-Optionen' })
     await userEvent.click(within(remote).getByRole('button', { name: 'Remote' }))
     await userEvent.click(within(remote).getByRole('button', { name: 'Hybrid' }))
-    await userEvent.type(screen.getByLabelText('Gehalt minimum (€ / Jahr)'), '50000')
-    await userEvent.type(screen.getByLabelText('Gehalt maximum (€ / Jahr)'), '65000')
     await userEvent.click(screen.getByRole('button', { name: 'Profil erstellen →' }))
 
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({
       name: 'TechBau GmbH',
       industry: 'Software',
       companySize: '11-50',
-      jobtitle: 'Frontend Developer',
-      requiredSkills: ['TypeScript'],
+      benefits: ['Jobticket'],
       remoteOptions: ['Remote', 'Hybrid'],
-      salaryMin: '50000',
-      salaryMax: '65000',
     }))
   })
 })

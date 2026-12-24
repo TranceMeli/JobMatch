@@ -15,6 +15,27 @@ export async function api(path, { token, body } = {}) {
   return response.headers.get('content-type')?.includes('json') ? JSON.parse(text) : text
 }
 
+/** Link der neuesten E-Mail an diese Adresse aus dem Test-Postfach */
+export async function mailLink(email) {
+  const mail = (await api('/api/dev/mailbox')).find((m) => m.to === email)
+  if (!mail) throw new Error(`Keine E-Mail an ${email}`)
+  return mail.link
+}
+
+/** Legt ein bestätigtes Konto an und meldet es an. Mit `companyName` ein Unternehmen, sonst eine Bewerberin mit Profil. */
+export async function createAccount({ email, password, name, companyName }) {
+  const [firstName, lastName] = name.split(' ')
+  await api('/api/auth/register', { body: { firstName, lastName, email, password, companyName, accountType: companyName ? 'company' : 'applicant' } })
+  const params = new URLSearchParams((await mailLink(email)).split('?')[1])
+  await api('/api/auth/confirm-email', { body: { userId: params.get('uid'), token: params.get('token') } })
+  const session = await api('/api/auth/login', { body: { email, password } })
+  if (!companyName) await api('/api/profile', { token: session.accessToken, body: { name } })
+  return { token: session.accessToken, userId: session.userId }
+}
+
+export const saveAnswers = (token, jobType, answers) =>
+  api(`/api/questionnaires/${encodeURIComponent(jobType)}`, { token, body: { answers } })
+
 export const applicantAnswers = {
   technologies: ['React', 'JavaScript / TypeScript'], developmentFocus: ['Frontend'], tools: ['Git', 'Docker'],
   codeQuality: 4, teamStyle: 'Mischung aus beidem', autonomy: 3, pairProgramming: 4, feedbackFrequency: 'Wöchentlich',

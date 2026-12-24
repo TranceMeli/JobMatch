@@ -1,6 +1,7 @@
-import { useState } from 'react'
-
-const JOB_TYPES = ['Junior Developer']
+import { useEffect, useState } from 'react'
+import { getJobTypes } from '../api'
+import Icon from '../components/Icon'
+import { form } from '../components/formStyles'
 
 const styles = {
   screen: {
@@ -34,9 +35,13 @@ const styles = {
   },
   option: {
     width: '100%',
-    padding: '16px',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '4px',
+    marginBottom: '10px',
+    padding: '15px',
     borderRadius: '12px',
-    border: '1px solid var(--color-border-strong)',
+    border: '2px solid var(--color-border-strong)',
     background: 'var(--color-surface)',
     color: 'var(--color-text-primary)',
     textAlign: 'left',
@@ -44,14 +49,11 @@ const styles = {
     fontWeight: '600',
   },
   active: {
-    border: '1px solid var(--color-accent)',
-    background: 'var(--color-accent-bg)',
+    border: '2px solid var(--color-nav-bg)',
+    background: 'var(--color-chip-bg)',
   },
-  note: {
-    marginTop: '12px',
-    fontSize: 'var(--text-xs)',
-    color: 'var(--color-text-muted)',
-  },
+  description: { fontSize: 'var(--text-sm)', fontWeight: '400', color: 'var(--color-text-secondary)' },
+  answered: { display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: 'var(--text-sm)', color: 'var(--color-text-secondary)' },
   button: {
     width: '100%',
     marginTop: '20px',
@@ -65,8 +67,22 @@ const styles = {
   },
 }
 
-export default function JobTypeSelect({ role, onContinue }) {
-  const [selected, setSelected] = useState(JOB_TYPES[0])
+export default function JobTypeSelect({ role, answered = [], current, onContinue }) {
+  const [jobTypes, setJobTypes] = useState([])
+  const [selected, setSelected] = useState(current ?? null)
+  const [error, setError] = useState(null)
+
+  useEffect(() => {
+    let active = true
+    getJobTypes()
+      .then((result) => {
+        if (!active) return
+        setJobTypes(result)
+        setSelected((previous) => previous ?? result[0]?.name)
+      })
+      .catch(() => active && setError('Die Jobkategorien konnten nicht geladen werden. Lade die Seite neu.'))
+    return () => { active = false }
+  }, [])
   const isApplicant = role === 'User'
 
   return (
@@ -82,28 +98,31 @@ export default function JobTypeSelect({ role, onContinue }) {
             : 'Wähle die Jobkategorie, für die du deine Anforderungen und Erwartungen festlegen möchtest.'}
         </div>
 
-        {JOB_TYPES.map((jobType) => (
+        {error && <div role="alert" style={form.alert}>{error}</div>}
+
+        {jobTypes.map(({ name, description }) => (
           <button
-            key={jobType}
+            key={name}
             type="button"
-            aria-pressed={selected === jobType}
-            style={{ ...styles.option, ...(selected === jobType ? styles.active : {}) }}
-            onClick={() => setSelected(jobType)}
+            aria-pressed={selected === name}
+            style={{ ...styles.option, ...(selected === name ? styles.active : {}) }}
+            onClick={() => setSelected(name)}
           >
-            {jobType}
+            <span>{name}</span>
+            <span style={styles.description}>{description}</span>
+            {answered.includes(name) && (
+              <span style={styles.answered}><Icon name="check_circle" size={16} /> Fragebogen beantwortet</span>
+            )}
           </button>
         ))}
-
-        <div style={styles.note}>
-          Weitere Jobkategorien können später über dasselbe Question-Set-System ergänzt werden.
-        </div>
 
         <button
           type="button"
           style={styles.button}
+          disabled={!selected}
           onClick={() => onContinue(selected)}
         >
-          Fragen beantworten →
+          {answered.includes(selected) ? 'Antworten ansehen →' : 'Fragen beantworten →'}
         </button>
       </div>
     </div>

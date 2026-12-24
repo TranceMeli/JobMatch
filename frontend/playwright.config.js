@@ -35,8 +35,8 @@ export default defineConfig({
     { name: 'desktop', dependencies: ['setup'], testMatch: /desktop\.spec\.js/, use: { ...browser, viewport: { width: 1440, height: 900 } } },
     // 3. Handyansicht (läuft nach dem Desktop-Ablauf, der Swipe-Daten erzeugt)
     { name: 'mobile', dependencies: ['desktop'], testMatch: /mobile\.spec\.js/, use: { ...browser, viewport: { width: 375, height: 812 }, hasTouch: true } },
-    // 4. Neue Konten: Registrierung und reine Tastaturbedienung (nach dem Desktop-Ablauf, der genau einen Kandidaten erwartet)
-    { name: 'flows', dependencies: ['desktop'], testMatch: /(registration|keyboard|motion)\.spec\.js/, use: { ...browser, viewport: { width: 1440, height: 900 } } },
+    // 4. Neue Konten: Registrierung, Unternehmen mit Stelle und reine Tastaturbedienung (nach dem Desktop-Ablauf, der genau einen Kandidaten erwartet)
+    { name: 'flows', dependencies: ['desktop'], testMatch: /(registration|company|keyboard|motion)\.spec\.js/, use: { ...browser, viewport: { width: 1440, height: 900 } } },
     // 5. Barrierefreiheit und Ladezeit (braucht das Match aus dem Desktop-Ablauf)
     { name: 'quality', dependencies: ['desktop'], testMatch: /quality\.spec\.js/, use: { ...browser, viewport: { width: 1440, height: 900 } } },
   ],
@@ -62,7 +62,7 @@ export default defineConfig({
       url: `http://localhost:${WEB_PORT}`,
       timeout: 60_000,
       reuseExistingServer: false,
-      env: { VITE_API_URL: API_URL },
+      env: { VITE_API_URL: API_URL, VITE_DEV_MAILBOX: 'true' },
     },
   ],
 })

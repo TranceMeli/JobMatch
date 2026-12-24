@@ -56,8 +56,7 @@ public class QuestionnaireController : ControllerBase
             QuestionnaireCatalog.EnsureJobType(jobType);
             return Ok(new
             {
-                jobType = QuestionnaireCatalog.GetJobTypes()
-                    .First(x => string.Equals(x, jobType, StringComparison.OrdinalIgnoreCase)),
+                jobType = QuestionnaireCatalog.Normalize(jobType),
                 questions = QuestionnaireCatalog.GetQuestions(jobType, IsApplicant)
             });
         }
@@ -92,8 +91,9 @@ public class QuestionnaireController : ControllerBase
             return NotFound(new { error = ex.Message });
         }
 
+        var normalizedJobType = QuestionnaireCatalog.Normalize(jobType);
         var response = await _db.QuestionnaireResponses
-            .FirstOrDefaultAsync(x => x.UserId == UserId && x.JobType == jobType);
+            .FirstOrDefaultAsync(x => x.UserId == UserId && x.JobType == normalizedJobType);
 
         if (response is null)
             return Ok(new Dictionary<string, JsonElement>());
@@ -167,8 +167,7 @@ public class QuestionnaireController : ControllerBase
             }
         }
 
-        var normalizedJobType = QuestionnaireCatalog.GetJobTypes()
-            .First(x => string.Equals(x, jobType, StringComparison.OrdinalIgnoreCase));
+        var normalizedJobType = QuestionnaireCatalog.Normalize(jobType);
 
         var response = await _db.QuestionnaireResponses
             .FirstOrDefaultAsync(x => x.UserId == UserId && x.JobType == normalizedJobType);

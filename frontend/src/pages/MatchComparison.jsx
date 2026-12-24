@@ -49,13 +49,13 @@ export default function MatchComparison({ match, onBack }) {
 
   useEffect(() => {
     let active = true
-    getComparison(match.userId, match.jobType)
+    getComparison(match.userId, match.jobId)
       .then((result) => active && setData(result))
       .catch((err) => active && setError(err.message))
     return () => {
       active = false
     }
-  }, [match.userId, match.jobType])
+  }, [match.userId, match.jobId])
 
   const items = data?.items || []
   const shown = onlyDiffs ? items.filter((i) => i.status === 'partial' || i.status === 'mismatch') : items

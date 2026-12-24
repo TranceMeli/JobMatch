@@ -1,11 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { forwardRef, useImperativeHandle, useState } from 'react'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import SwipeScreen from './SwipeScreen'
-import { getMatchingCandidates, undoInterest } from '../api'
+import { getMatchingCandidates, reportUser, undoInterest } from '../api'
 
-vi.mock('../api', () => ({ getMatchingCandidates: vi.fn(), undoInterest: vi.fn() }))
+vi.mock('../api', () => ({ getMatchingCandidates: vi.fn(), undoInterest: vi.fn(), reportUser: vi.fn(), blockUser: vi.fn() }))
 
 // Attrappe für react-tinder-card: gleiche Ref-Schnittstelle, ohne Animation
 vi.mock('react-tinder-card', () => ({
@@ -21,17 +21,21 @@ vi.mock('react-tinder-card', () => ({
 
 const techBau = {
   userId: 'company-1',
+  jobId: 7,
   name: 'TechBau GmbH',
   title: 'Frontend Developer (React)',
   location: 'Karlsruhe',
+  workModel: 'Hybrid',
+  salaryMin: 42000,
+  salaryMax: 48000,
   tags: ['React'],
   description: 'Wir suchen Verstärkung.',
   matchScore: 83,
   matchReasons: ['Die Teamsprache passt'],
 }
 
-function renderScreen(onInterest = vi.fn().mockResolvedValue({ matched: false }), onShowMatches = vi.fn()) {
-  render(<SwipeScreen role="User" jobType="Junior Developer" onInterest={onInterest} onShowMatches={onShowMatches} />)
+function renderScreen(onInterest = vi.fn().mockResolvedValue({ matched: false }), onShowMatches = vi.fn(), props = {}) {
+  render(<SwipeScreen role="User" jobType="Junior Developer" onInterest={onInterest} onShowMatches={onShowMatches} {...props} />)
   return { onInterest, onShowMatches }
 }
 
@@ -46,6 +50,55 @@ describe('SwipeScreen', () => {
     expect(screen.getByText('83 % Match')).toBeInTheDocument()
     expect(screen.getByText(/Die Teamsprache passt/)).toBeInTheDocument()
     expect(screen.getByText('1 von 1')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Frontend Developer (React)' })).toBeInTheDocument()
+    expect(screen.getByText(/Karlsruhe · Hybrid · 42\.000–48\.000 € \/ Jahr/)).toBeInTheDocument()
+  })
+
+  it('zwei Stellen desselben Unternehmens sind zwei Karten', async () => {
+    getMatchingCandidates.mockResolvedValue([techBau, { ...techBau, jobId: 8, title: 'Backend Developer' }])
+    const { onInterest } = renderScreen()
+    await screen.findByText('1 von 2')
+
+    await userEvent.click(screen.getByRole('button', { name: /Interesse zeigen/ }))
+    await screen.findByText('2 von 2')
+    await userEvent.click(screen.getByRole('button', { name: /Passen/ }))
+
+    expect(onInterest.mock.calls.map(([card, positive]) => [card.jobId, positive])).toEqual([[8, true], [7, false]])
+  })
+
+  it('lädt Unternehmen die Bewerber der gewählten Stelle und lässt die Stelle wechseln', async () => {
+    getMatchingCandidates.mockResolvedValue([])
+    const onChoose = vi.fn()
+    renderScreen(undefined, undefined, {
+      role: 'Company', job: { id: 7, title: 'QA Engineer' }, onChoose,
+      choices: [{ value: 7, label: 'QA Engineer' }, { value: 9, label: 'Data Analyst' }],
+    })
+
+    expect(await screen.findByRole('heading', { name: 'Kandidaten für QA Engineer' })).toBeInTheDocument()
+    expect(getMatchingCandidates).toHaveBeenCalledWith({ jobId: 7 })
+    await userEvent.selectOptions(screen.getByLabelText('Stelle'), 'Data Analyst')
+    expect(onChoose).toHaveBeenCalledWith('9')
+  })
+
+  it('meldet und blockiert von der Karte aus und lädt danach neu', async () => {
+    getMatchingCandidates.mockResolvedValueOnce([techBau]).mockResolvedValue([])
+    reportUser.mockResolvedValue(null)
+    renderScreen()
+    await userEvent.click(await screen.findByRole('button', { name: 'TechBau GmbH melden' }))
+    const dialog = screen.getByRole('dialog', { name: 'TechBau GmbH melden' })
+
+    // Ohne Grund wird nichts verschickt
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Melden' }))
+    expect(within(dialog).getByText('Wähle aus, was das Problem ist.')).toBeInTheDocument()
+    expect(reportUser).not.toHaveBeenCalled()
+
+    await userEvent.click(within(dialog).getByLabelText('Spam oder Betrug'))
+    await userEvent.click(within(dialog).getByLabelText(/Auch blockieren/))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Melden' }))
+    expect(reportUser).toHaveBeenCalledWith({ targetUserId: 'company-1', jobId: 7, reason: 'Spam oder Betrug', description: '', block: true })
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Schließen' }))
+    expect(await screen.findByRole('heading', { name: 'Alles gesehen' })).toBeInTheDocument()
   })
 
   it('blendet die Aktionen aus, wenn keine Profile übrig sind', async () => {
@@ -71,13 +124,13 @@ describe('SwipeScreen', () => {
 
     await userEvent.keyboard('{ArrowLeft}')
 
-    expect(onInterest).toHaveBeenCalledWith('company-1', false)
+    expect(onInterest).toHaveBeenCalledWith(expect.objectContaining({ userId: 'company-1', jobId: 7 }), false)
     expect(await screen.findByRole('heading', { name: 'Alles gesehen' })).toBeInTheDocument()
     expect(screen.getByText('TechBau GmbH übersprungen.')).toBeInTheDocument() // Ansage für Screenreader
 
     await userEvent.click(screen.getByRole('button', { name: /Rückgängig/ }))
 
-    expect(undoInterest).toHaveBeenCalledWith('company-1', 'Junior Developer')
+    expect(undoInterest).toHaveBeenCalledWith(7, 'company-1')
     expect(await screen.findByText('1 von 1')).toBeInTheDocument()
   })
 

@@ -85,6 +85,64 @@ public class QuestionnaireCatalogTests
             Assert.DoesNotContain(forbidden, word => q.Text.Contains(word, StringComparison.OrdinalIgnoreCase));
     }
 
+    public static TheoryData<string> OtherJobTypes => ["QA Engineer", "UX/UI Designer", "Data Analyst"];
+
+    [Fact]
+    public void Es_gibt_vier_Jobkategorien_mit_Beschreibung()
+    {
+        Assert.Equal([C.JuniorDeveloper, "QA Engineer", "UX/UI Designer", "Data Analyst"], C.GetJobTypes().Select(x => x.Name));
+        Assert.All(C.GetJobTypes(), x => Assert.NotEmpty(x.Description));
+    }
+
+    [Theory]
+    [MemberData(nameof(OtherJobTypes))]
+    public void Weitere_Kategorien_behalten_Schluessel_Typ_und_Pflicht_des_Grundkatalogs(string jobType)
+    {
+        static IEnumerable<(string, string, bool, string)> Shape(IEnumerable<C.QuestionDefinition> questions) =>
+            questions.Select(q => (q.Key, q.Type, q.Required, q.Category));
+
+        Assert.Equal(Shape(Applicant), Shape(C.GetDefinitions(jobType, applicant: true)));
+        Assert.Equal(Shape(Company), Shape(C.GetDefinitions(jobType, applicant: false)));
+    }
+
+    [Theory]
+    [MemberData(nameof(OtherJobTypes))]
+    public void Weitere_Kategorien_haben_eigene_Fachfragen_mit_gleichen_Optionen_auf_beiden_Seiten(string jobType)
+    {
+        var applicant = C.GetDefinitions(jobType, applicant: true);
+        var company = C.GetDefinitions(jobType, applicant: false);
+
+        foreach (var key in new[] { "technologies", "developmentFocus" })
+        {
+            Assert.NotEqual(Applicant.Single(q => q.Key == key).Options, applicant.Single(q => q.Key == key).Options);
+            Assert.Equal(applicant.Single(q => q.Key == key).Options, company.Single(q => q.Key == key).Options);
+        }
+        Assert.Equal(applicant.Single(q => q.Key == "careerDirection").Options, company.Single(q => q.Key == "careerSupport").Options);
+        Assert.Equal(applicant.Single(q => q.Key == "priorities").Options, company.Single(q => q.Key == "offers").Options);
+    }
+
+    [Theory]
+    [MemberData(nameof(OtherJobTypes))]
+    public void Weitere_Kategorien_enthalten_keine_Reste_aus_der_Softwareentwicklung(string jobType)
+    {
+        var leftovers = new[] { "Softwareentwicklung", "Entwicklerteam", "Coding", "Code", "Pair Programming", "programmier", "Junior Developer", "Feature", "technisch" };
+
+        foreach (var q in C.GetDefinitions(jobType, applicant: true).Concat(C.GetDefinitions(jobType, applicant: false)))
+        {
+            // „Softwareentwicklung“ ist als Karriereziel für QA richtig
+            var texts = q.Key is "careerDirection" or "careerSupport" ? [q.Text] : q.Options.Append(q.Text).Append(q.ScaleMin ?? "").Append(q.ScaleMax ?? "");
+            foreach (var text in texts)
+                Assert.DoesNotContain(leftovers, word => text.Contains(word, StringComparison.OrdinalIgnoreCase));
+        }
+    }
+
+    [Theory]
+    [InlineData("ux/ui designer", "UX/UI Designer")]
+    [InlineData("UX%2FUI Designer", "UX/UI Designer")]
+    [InlineData("junior developer", "Junior Developer")]
+    public void Schreibweise_wird_auf_den_Katalognamen_gebracht(string input, string expected) =>
+        Assert.Equal(expected, C.Normalize(input));
+
     [Fact]
     public void Unbekannte_Jobkategorie_wirft_KeyNotFound()
     {

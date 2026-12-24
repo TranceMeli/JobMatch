@@ -8,5 +8,9 @@ afterEach(() => {
   window.innerWidth = 1280
 })
 
+// jsdom kennt showModal/close von <dialog> nicht in allen Versionen
+HTMLDialogElement.prototype.showModal ??= function showModal() { this.setAttribute('open', '') }
+HTMLDialogElement.prototype.close ??= function close() { this.removeAttribute('open') }
+
 window.scrollTo = () => {}
 Element.prototype.scrollIntoView = () => {}

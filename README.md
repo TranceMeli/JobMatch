@@ -41,6 +41,13 @@ The left column shows the job seeker's view, the right column the company's view
   <tr>
     <td colspan="2" align="center"><sub>Mutual interest creates a match: confirmation in place of the card, then the match list with unlocked contact (company view)</sub></td>
   </tr>
+  <tr>
+    <td><img src="docs/test-screenshots/16-eure-stellen.png" alt="Company overview of job postings" /></td>
+    <td><img src="docs/test-screenshots/15-stelle-anlegen.png" alt="Form for a new job posting" /></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><sub>Companies manage several job postings, each matched with the questionnaire of its category (company view)</sub></td>
+  </tr>
 </table>
 
 ## Concept
@@ -78,14 +85,15 @@ A match is created when both sides express interest. The interaction does not ha
 
 ## Features
 
-* Account system with two roles: Admin (companies) and User (job seekers)
-* Registration and login with JWT authentication
+* Registration as a job seeker or a company, with email confirmation
+* Login with JWT authentication, resend confirmation, and password reset by email link
 * Short-lived access tokens and rotating refresh tokens using HttpOnly cookies
 * Detection of reuse of already consumed refresh tokens
 * Detailed, editable profiles
 * Information about skills, experience level, salary expectations, remote preferences, availability, links, and other details
 * Job-specific questionnaires for job seekers and companies
-* First supported job category: **Junior Developer**
+* Four job categories: **Junior Developer**, **QA Engineer**, **UX/UI Designer**, and **Data Analyst**
+* Several job postings per company: create, edit, pause, and publish again
 * Complete overview of previously answered questions
 * Ability to edit answers afterwards
 * Matching engine for comparing answers from both sides
@@ -95,6 +103,9 @@ A match is created when both sides express interest. The interaction does not ha
 * A real match is only created when both sides express interest
 * Swipe interface for browsing suitable profiles
 * Match list with contact unlocked after mutual interest
+* New matches are highlighted and, if wanted, announced by email
+* Report and block users; blocks can be lifted again
+* Data export (JSON) and account deletion in "Daten und Konto"
 * Responsive layout for desktop, tablet, and mobile devices
 
 ## Questionnaire and Matching
@@ -103,7 +114,7 @@ JobMatch does not rely exclusively on traditional profile data for matching.
 
 Job seekers and companies complete their own questionnaire for the selected job category. This makes it possible to compare not only technical skills, but also expectations regarding collaboration.
 
-For the **Junior Developer** category, each side answers 37 questions in seven categories. Every question has a counterpart on the other side, so the answers can be compared directly:
+In every job category, each side answers 37 questions in seven categories. QA Engineer, UX/UI Designer, and Data Analyst have their own technical questions; the other questions are shared. The examples show **Junior Developer**. Every question has a counterpart on the other side, so the answers can be compared directly:
 
 | Category | Examples (job seeker ↔ company) |
 |---|---|
@@ -163,7 +174,7 @@ Registration / Login
      Profile
         │
         ▼
- Select Job Category
+Job Category (job seeker) / Job Posting (company)
         │
         ▼
  Complete Questionnaire
@@ -297,15 +308,17 @@ JobMatch/
 │   ├── Data/
 │   │   └── AppDbContext, DbSeeder, Demo Profile Data
 │   ├── Entities/
-│   │   └── Identity Entities, Profile, QuestionnaireResponse, Interest
+│   │   └── Identity Entities, Profile, JobPosting, QuestionnaireResponse,
+│   │       Interest, Block, Report
 │   ├── Auth/
 │   │   └── ITokenService, TokenService, JwtSettings
 │   ├── Models/
 │   │   └── Authentication and Questionnaire DTOs
 │   ├── Services/
-│   │   └── Question Catalog and Matching Engine
+│   │   └── Question Catalog, Matching Engine, Email
 │   └── Controller/
-│       └── Authentication, Profile, Questionnaire and Matching APIs
+│       └── Authentication, Account, Profile, Jobs, Questionnaire,
+│           Matching and Safety APIs
 │
 └── frontend/
     └── src/
@@ -313,7 +326,8 @@ JobMatch/
         │   └── Navbar, SwipeCard, TagInput, ToggleGroup, Icon, ...
         ├── pages/
         │   └── AuthForm, ProfileForm, ProfileCard, JobTypeSelect,
-        │       QuestionnairePage, QuestionnaireOverview, SwipeScreen, Matches
+        │       QuestionnairePage, QuestionnaireOverview, SwipeScreen, Matches,
+        │       Jobs, JobForm, AccountPage, EmailPages, DevMailbox
         ├── hooks/
         │   └── useBreakpoint, useSwipe
         ├── styles/
@@ -422,6 +436,12 @@ Login and registration each allow 10 attempts per minute and IP address, then an
 
 CORS only allows the origins listed under `Frontend:Urls` in `appsettings.json` (default: `http://localhost:5173`). If the frontend runs on a different port, add it there or set an environment variable. `Frontend__Urls__1=http://localhost:5180` allows port 5180 in addition to the default; `Frontend__Urls__0` would replace the default.
 
+### Emails
+
+In `Development`, no email leaves the computer. All messages (confirmation, password reset, new match) appear in a test mailbox: use "Test-Postfach öffnen" after registering or requesting a link. It is kept in memory and is empty after a restart.
+
+Outside `Development`, the mailbox does not exist and no mail service is connected yet: a real `IEmailSender` (see `backend/Services/Email.cs`) is needed before confirmation links reach anyone. Links always point to the first address in `Frontend:Urls`.
+
 ## Running the Application
 
 ### Backend
@@ -433,7 +453,7 @@ dotnet run
 
 The Swagger user interface is available at `/swagger` once the API is running.
 
-When running in the `Development` environment (the default for `dotnet run`), two demo accounts with pre-filled example profiles are created. They are not created in other environments:
+When running in the `Development` environment (the default for `dotnet run`), two demo accounts with pre-filled example profiles are created. They are not created in other environments. They are already confirmed and can log in directly. Existing local databases are migrated on start; back up `backend/jobmatch.db` first, because this migration cannot be reverted.
 
 * **Company account:** `admin@jobmatch.com` / `Admin123!`
 * **Job seeker account:** `user@jobmatch.com` / `User123!`
@@ -461,7 +481,7 @@ VITE_API_URL=http://localhost:5254
 
 ## Tests
 
-JobMatch has 176 automated tests, including accessibility (axe, WCAG 2.2 AA) and load time checks. Each run uses its own temporary database:
+JobMatch has 262 automated tests, including accessibility (axe, WCAG 2.2 AA) and load time checks. Each run uses its own temporary database:
 
 ```bash
 dotnet test backend.Tests          # backend: unit + integration (xUnit)
@@ -491,11 +511,12 @@ If you are not sure where to start, open an issue and describe what you would li
 
 ## Roadmap
 
-* Additional job categories and dedicated question sets
+* Connecting a real mail service and deploying the application
+* A view for handling reports
+* Further job categories
 * Extending the matching score with additional profile criteria such as experience, salary, and location
 * More detailed match explanations and category-specific weighting
 * Extending the contact and application process after a match
-* Real job management with multiple open positions per company
 * Extending the matching logic with additional profile and preference data
 
 ## License

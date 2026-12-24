@@ -83,29 +83,31 @@ public class QuestionnaireAndMatchingTests : IClassFixture<JobMatchFactory>
         var candidates = (await user.GetJsonAsync($"/api/matching/candidates?jobType={Job}")).EnumerateArray().ToList();
         var techBau = Assert.Single(candidates);
         var companyId = techBau.GetProperty("userId").GetString()!;
+        var jobId = techBau.GetProperty("jobId").GetInt32();
+        Assert.Equal("Junior Frontend Developer", techBau.GetProperty("title").GetString());
         Assert.InRange(techBau.GetProperty("matchScore").GetInt32(), 1, 100);
         Assert.NotEmpty(techBau.GetProperty("matchReasons").EnumerateArray());
 
         // Passen und rückgängig machen -> Karte ist wieder da
-        var pass = await user.PostAsJsonAsync("/api/matching/interest", new { targetUserId = companyId, jobType = "Junior Developer", positive = false });
+        var pass = await user.LikeAsync(jobId, companyId, positive: false);
         Assert.Equal(HttpStatusCode.OK, pass.StatusCode);
         Assert.Empty((await user.GetJsonAsync($"/api/matching/candidates?jobType={Job}")).EnumerateArray());
-        Assert.Equal(HttpStatusCode.NoContent, (await user.DeleteAsync($"/api/matching/interest?targetUserId={companyId}&jobType={Job}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await user.DeleteAsync($"/api/matching/interest?targetUserId={companyId}&jobId={jobId}")).StatusCode);
         Assert.Single((await user.GetJsonAsync($"/api/matching/candidates?jobType={Job}")).EnumerateArray());
 
         // Beide zeigen Interesse -> Match mit freigeschaltetem Kontakt
-        var userLike = await user.PostAsJsonAsync("/api/matching/interest", new { targetUserId = companyId, jobType = "Junior Developer", positive = true });
+        var userLike = await user.LikeAsync(jobId);
         Assert.False((await userLike.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("matched").GetBoolean());
 
         var userId = (await user.GetJsonAsync("/api/auth/me")).GetProperty("id").GetString()!;
-        var companyLike = await company.PostAsJsonAsync("/api/matching/interest", new { targetUserId = userId, jobType = "Junior Developer", positive = true });
+        var companyLike = await company.LikeAsync(jobId, userId);
         Assert.True((await companyLike.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("matched").GetBoolean());
 
         var match = Assert.Single((await company.GetJsonAsync("/api/matching/matches")).EnumerateArray());
         Assert.Equal(UserEmail, match.GetProperty("email").GetString());
 
         // Ein entstandenes Match lässt sich nicht stillschweigend rückgängig machen
-        var undo = await company.DeleteAsync($"/api/matching/interest?targetUserId={userId}&jobType={Job}");
+        var undo = await company.DeleteAsync($"/api/matching/interest?targetUserId={userId}&jobId={jobId}");
         Assert.Equal(HttpStatusCode.Conflict, undo.StatusCode);
     }
 
@@ -113,10 +115,10 @@ public class QuestionnaireAndMatchingTests : IClassFixture<JobMatchFactory>
     public async Task Interesse_am_eigenen_Profil_wird_abgelehnt()
     {
         var client = _factory.CreateHttpsClient();
-        await client.LoginAsync(UserEmail, UserPassword);
+        await client.LoginAsync(CompanyEmail, CompanyPassword);
         var ownId = (await client.GetJsonAsync("/api/auth/me")).GetProperty("id").GetString();
 
-        var response = await client.PostAsJsonAsync("/api/matching/interest", new { targetUserId = ownId, jobType = "Junior Developer", positive = true });
+        var response = await client.LikeAsync(await client.DemoJobIdAsync(), ownId);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }

@@ -90,6 +90,14 @@ test('Unternehmen: Match erscheint im Kartenbereich, Kontakt wird freigeschaltet
   await expect(page.getByRole('heading', { name: 'Match mit Default User' })).toBeVisible()
   await shot(page, '06-match')
 
+  // Vier Bereiche plus Zähler bleiben auf jeder Breite einzeilig
+  for (const width of [640, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    const size = await page.locator('header').first().evaluate((el) => ({ height: el.offsetHeight, overflow: el.scrollWidth - el.clientWidth }))
+    expect(size.height, `Höhe der Navigation bei ${width}px`).toBeLessThanOrEqual(64)
+    expect(size.overflow, `Überlauf der Navigation bei ${width}px`).toBeLessThanOrEqual(0)
+  }
+
   await page.getByRole('button', { name: 'Kontakt ansehen' }).click()
   await expect(page.getByRole('heading', { name: 'Deine Matches' })).toBeVisible()
   await expect(page.getByText('user@jobmatch.com')).toBeVisible()

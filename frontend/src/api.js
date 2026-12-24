@@ -56,14 +56,15 @@ async function request(path, options = {}, allowRetry = true) {
 
     const error = new Error(message)
     error.status = err.response?.status ?? null // null = Server nicht erreichbar
+    error.code = data?.code ?? null
     throw error
   }
 }
 
-export function register({ firstName, lastName, email, password }) {
+export function register({ firstName, lastName, email, password, accountType = 'applicant', companyName }) {
   return request('/api/auth/register', {
     method: 'POST',
-    data: { firstName, lastName, email, password },
+    data: { firstName, lastName, email, password, accountType, companyName },
   })
 }
 
@@ -137,22 +138,20 @@ export function saveQuestionnaire(jobType, answers) {
   })
 }
 
-export function getMatchingCandidates(jobType) {
-  return request(`/api/matching/candidates?jobType=${encodeURIComponent(jobType)}`)
+/** Bewerber fragen nach Stellen einer Kategorie ({ jobType }), Unternehmen nach Bewerbern für eine Stelle ({ jobId }) */
+export function getMatchingCandidates(filter) {
+  return request(`/api/matching/candidates?${new URLSearchParams(filter)}`)
 }
 
-export function setInterest(targetUserId, jobType, positive) {
+export function setInterest(jobId, targetUserId, positive) {
   return request('/api/matching/interest', {
     method: 'POST',
-    data: { targetUserId, jobType, positive },
+    data: { jobId, targetUserId, positive },
   })
 }
 
-export function undoInterest(targetUserId, jobType) {
-  return request(
-    `/api/matching/interest?targetUserId=${encodeURIComponent(targetUserId)}&jobType=${encodeURIComponent(jobType)}`,
-    { method: 'DELETE' },
-  )
+export function undoInterest(jobId, targetUserId) {
+  return request(`/api/matching/interest?${new URLSearchParams({ targetUserId, jobId })}`, { method: 'DELETE' })
 }
 
 export function getMatches() {
@@ -163,8 +162,46 @@ export function getMirrorQuestions(jobType) {
   return request(`/api/questionnaires/${encodeURIComponent(jobType)}/mirror`)
 }
 
-export function getComparison(targetUserId, jobType) {
-  return request(
-    `/api/matching/compare?targetUserId=${encodeURIComponent(targetUserId)}&jobType=${encodeURIComponent(jobType)}`,
-  )
+export function getComparison(targetUserId, jobId) {
+  return request(`/api/matching/compare?${new URLSearchParams({ targetUserId, jobId })}`)
 }
+
+export function markMatchesSeen() {
+  return request('/api/matching/matches/seen', { method: 'POST' })
+}
+
+// ---- E-Mail bestätigen und neues Passwort ----
+
+const post = (path, data) => request(path, { method: 'POST', data })
+
+export const confirmEmail = (userId, token) => post('/api/auth/confirm-email', { userId, token })
+export const resendConfirmation = (email) => post('/api/auth/resend-confirmation', { email })
+export const forgotPassword = (email) => post('/api/auth/forgot-password', { email })
+export const resetPassword = (userId, token, newPassword) => post('/api/auth/reset-password', { userId, token, newPassword })
+
+/** Nur in der Entwicklungsumgebung vorhanden */
+export const getDevMailbox = () => request('/api/dev/mailbox')
+
+// ---- Daten und Konto ----
+
+export const saveAccountSettings = (settings) => request('/api/account/settings', { method: 'PUT', data: settings })
+export const exportAccount = () => request('/api/account/export')
+
+export async function deleteAccount(password) {
+  await post('/api/account/delete', { password })
+  accessToken = null
+}
+
+// ---- Stellen des Unternehmens ----
+
+export const getJobs = () => request('/api/jobs')
+export const createJob = (job) => post('/api/jobs', job)
+export const updateJob = (id, job) => request(`/api/jobs/${id}`, { method: 'PUT', data: job })
+export const setJobActive = (id, isActive) => request(`/api/jobs/${id}/active`, { method: 'PUT', data: { isActive } })
+
+// ---- Melden und Blockieren ----
+
+export const reportUser = (report) => post('/api/safety/reports', report)
+export const blockUser = (userId) => post('/api/safety/blocks', { userId })
+export const getBlocks = () => request('/api/safety/blocks')
+export const unblockUser = (userId) => request(`/api/safety/blocks/${encodeURIComponent(userId)}`, { method: 'DELETE' })

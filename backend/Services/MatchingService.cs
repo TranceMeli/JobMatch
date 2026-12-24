@@ -17,12 +17,9 @@ public sealed class MatchingService
     private static readonly string[] PersonalApplicantKeys = ["motivation", "problemSolving", "expectations", "lastProject", "aboutYou"];
     private static readonly string[] PersonalCompanyKeys = ["juniorReason", "support", "expectations", "firstWeeks", "culture"];
 
-    public MatchResult Calculate(
-        Profile applicantProfile,
-        QuestionnaireResponse applicantResponse,
-        Profile companyProfile,
-        QuestionnaireResponse companyResponse)
+    public MatchResult Calculate(QuestionnaireResponse applicantResponse, QuestionnaireResponse companyResponse)
     {
+        var variant = JobTypeVariants.Find(applicantResponse.JobType);
         var a = Parse(applicantResponse.AnswersJson);
         var c = Parse(companyResponse.AnswersJson);
 
@@ -53,7 +50,7 @@ public sealed class MatchingService
             .Where(x => x.Value >= 0.75)
             .OrderByDescending(x => x.Value * x.Weight)
             .Take(personalReason is null ? 3 : 2)
-            .Select(x => ReasonText(x.Label))
+            .Select(x => variant is not null && variant.Topics.TryGetValue(x.Label, out var topic) ? topic.Reason : ReasonText(x.Label))
             .ToList();
 
         if (personalReason is not null) reasons.Add(personalReason);
@@ -111,12 +108,13 @@ public sealed class MatchingService
     {
         var a = Parse(applicantResponse.AnswersJson);
         var c = Parse(companyResponse.AnswersJson);
-        var score = Calculate(new Profile(), applicantResponse, new Profile(), companyResponse).Score;
+        var score = Calculate(applicantResponse, companyResponse).Score;
+        var variant = JobTypeVariants.Find(applicantResponse.JobType);
 
         var items = BuildCriteria(a, c)
             .Select(x => new ComparisonItem(
                 x.Category,
-                x.Label,
+                variant is not null && variant.Topics.TryGetValue(x.Label, out var topic) ? topic.Label : x.Label,
                 FormatAnswer(a, x.ApplicantKey),
                 FormatAnswer(c, x.CompanyKey),
                 x.Value switch { null => "open", >= 0.75 => "match", >= 0.4 => "partial", _ => "mismatch" },

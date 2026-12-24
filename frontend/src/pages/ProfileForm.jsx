@@ -56,9 +56,6 @@ const styles = {
   },
   inputInvalid: { border: '2px solid var(--color-danger-text)', padding: '9px 11px' },
   fieldError: { display: 'flex', gap: '4px', alignItems: 'flex-start', marginTop: '5px', fontSize: 'var(--text-sm)', lineHeight: '1.4', color: 'var(--color-danger-text)' },
-  visuallyHidden: { position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' },
-  splitRow:  { display: 'flex', gap: '10px' },
-  splitCol:  { flex: 1 },
   submitBtn: {
     width: '100%', padding: '12px', borderRadius: 'var(--radius)', border: 'none',
     background: 'var(--color-accent)', color: '#fff',
@@ -85,13 +82,8 @@ const INITIAL_FORM = {
   industry: '',
   companySize: '',
   locations: [],
-  requiredSkills: [],
-  requiredExperience: '',
-  salaryMin: '',
-  salaryMax: '',
   remoteOptions: [],
   benefits: [],
-  jobtitle: '',
 }
 
 
@@ -155,7 +147,7 @@ export default function ProfileForm({ role, onSubmit, initialValues }) {
       <form style={styles.book} onSubmit={handleSubmit} noValidate>
         <div style={{ ...styles.page, ...styles.pageLeft }}>
           <h1 style={styles.title}>{isApplicant ? 'Dein Bewerberprofil' : 'Unternehmensprofil'}</h1>
-          <div style={styles.subtitle}>{isApplicant ? 'Einmal ausfüllen, für jedes Match nutzen.' : 'Zeig, wofür ihr steht und wen ihr sucht.'}</div>
+          <div style={styles.subtitle}>{isApplicant ? 'Einmal ausfüllen, für jedes Match nutzen.' : 'Zeigt, wofür ihr steht. Titel, Gehalt und Aufgaben gebt ihr je Stelle an.'}</div>
 
           <div style={styles.group}>
             <label htmlFor={id('name')} style={styles.label}>{isApplicant ? 'Vollständiger Name *' : 'Unternehmensname *'}</label>
@@ -190,11 +182,6 @@ export default function ProfileForm({ role, onSubmit, initialValues }) {
               {textField('industry', 'Branche', { placeholder: 'z.B. Software / FinTech / E-Commerce' })}
               {toggleField('companySize', 'Unternehmensgröße', COMPANY_SIZES)}
               {tagField('locations', 'Standorte', 'z.B. Karlsruhe')}
-
-              <div style={styles.section}><h2 style={styles.sectionTitle}>Offene Stelle</h2></div>
-              {textField('jobtitle', 'Gesuchte Stelle', { placeholder: 'z.B. Frontend Developer (React)' })}
-              {toggleField('requiredExperience', 'Erforderliche Erfahrung', EXPERIENCE_LEVELS)}
-              {tagField('requiredSkills', 'Gesuchte Skills', 'z.B. TypeScript')}
             </>
           )}
         </div>
@@ -218,21 +205,6 @@ export default function ProfileForm({ role, onSubmit, initialValues }) {
             <>
               <h2 style={{ ...styles.sectionTitle, marginBottom: '14px' }}>Konditionen</h2>
               {toggleField('remoteOptions', 'Remote-Optionen', REMOTE_OPTIONS, true)}
-              <div style={styles.group} role="group" aria-labelledby={id('salary')}>
-                <div id={id('salary')} style={styles.label}>Gehaltsspanne (€ / Jahr)</div>
-                <div style={styles.splitRow}>
-                  <div style={styles.splitCol}>
-                    <label htmlFor={id('salaryMin')} style={styles.visuallyHidden}>Gehalt minimum (€ / Jahr)</label>
-                    <input id={id('salaryMin')} style={styles.input} type="number" placeholder="Min, z.B. 50000"
-                      value={form.salaryMin} onChange={(e) => update('salaryMin', e.target.value)} />
-                  </div>
-                  <div style={styles.splitCol}>
-                    <label htmlFor={id('salaryMax')} style={styles.visuallyHidden}>Gehalt maximum (€ / Jahr)</label>
-                    <input id={id('salaryMax')} style={styles.input} type="number" placeholder="Max, z.B. 65000"
-                      value={form.salaryMax} onChange={(e) => update('salaryMax', e.target.value)} />
-                  </div>
-                </div>
-              </div>
               {tagField('benefits', 'Benefits', 'z.B. Homeoffice-Budget')}
             </>
           )}

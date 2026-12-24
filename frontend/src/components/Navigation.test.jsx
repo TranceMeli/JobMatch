@@ -6,8 +6,8 @@ import Footer from './Footer'
 import SwipeButtons from './SwipeButtons'
 
 function renderNavbar(props = {}) {
-  const handlers = { setView: vi.fn(), onLogout: vi.fn(), onHome: vi.fn(), onQuestions: vi.fn() }
-  render(<Navbar view="swipe" matchCount={2} userName="Default User" {...handlers} {...props} />)
+  const handlers = { setView: vi.fn(), onAccount: vi.fn(), onLogout: vi.fn(), onHome: vi.fn(), onQuestions: vi.fn() }
+  render(<Navbar view="swipe" newMatches={2} userName="Default User" {...handlers} {...props} />)
   return handlers
 }
 
@@ -18,7 +18,24 @@ describe('Navbar (Desktop)', () => {
 
     expect(within(nav).getAllByRole('button')).toHaveLength(3)
     expect(within(nav).getByRole('button', { name: /Entdecken/ })).toHaveAttribute('aria-current', 'page')
-    expect(within(nav).getByRole('button', { name: /Matches/ })).toHaveTextContent('2')
+    expect(within(nav).getByRole('button', { name: /Matches/ })).toHaveTextContent('2 neu')
+  })
+
+  it('zeigt Unternehmen zusätzlich ihre Stellen und ohne neue Matches keinen Zähler', async () => {
+    const { setView } = renderNavbar({ isCompany: true, newMatches: 0 })
+
+    expect(screen.getByRole('button', { name: /Matches/ })).not.toHaveTextContent('neu')
+    await userEvent.click(screen.getByRole('button', { name: /Stellen/ }))
+    expect(setView).toHaveBeenCalledWith('jobs')
+  })
+
+  it('öffnet „Daten und Konto“ über das Kontomenü', async () => {
+    const { onAccount } = renderNavbar()
+
+    await userEvent.click(screen.getByRole('button', { name: /Default User/ }))
+    await userEvent.click(screen.getByRole('menuitem', { name: /Daten und Konto/ }))
+
+    expect(onAccount).toHaveBeenCalledOnce()
   })
 
   it('öffnet das Kontomenü, fokussiert den ersten Eintrag und schließt mit Escape', async () => {

@@ -48,7 +48,7 @@ function getInitials(name = '') {
   return name.split(' ').map((w) => w[0]).join('').toUpperCase().slice(0, 2)
 }
 
-// role kommt als "User" oder "Admin" vom Backend (Roles.cs), nicht mehr "applicant"/"company".
+// role kommt als "User" (Bewerber) oder "Company" vom Backend (Roles.cs)
 export default function ProfileCard({ role, profile, onContinue, onEdit }) {
   // Hooks vor dem frühen Return, sonst ändert sich die Hook-Reihenfolge, sobald profile geladen ist
   const bp = useBreakpoint()
@@ -56,8 +56,8 @@ export default function ProfileCard({ role, profile, onContinue, onEdit }) {
   const isApplicant = role === 'User'
   const cardWidth = widthFor(bp, { mobile: 360, tablet: 440, desktop: 480 })
 
-  const tags = isApplicant ? profile.skills : profile.requiredSkills
-  const subtitle = isApplicant ? profile.desiredPosition : profile.jobtitle
+  const tags = isApplicant ? profile.skills : profile.benefits
+  const subtitle = isApplicant ? profile.desiredPosition : profile.industry
   const badge = isApplicant ? profile.experienceLevel : profile.companySize
 
   return (
@@ -109,22 +109,10 @@ export default function ProfileCard({ role, profile, onContinue, onEdit }) {
             </>
           ) : (
             <>
-              {profile.industry && (
-                <div style={styles.metaRow}>
-                  <span style={styles.metaLabel}>Branche</span>
-                  <span style={styles.metaValue}>{profile.industry}</span>
-                </div>
-              )}
               {profile.locations?.length > 0 && (
                 <div style={styles.metaRow}>
                   <span style={styles.metaLabel}>Standorte</span>
                   <span style={styles.metaValue}>{profile.locations.join(', ')}</span>
-                </div>
-              )}
-              {(profile.salaryMin || profile.salaryMax) && (
-                <div style={styles.metaRow}>
-                  <span style={styles.metaLabel}>Gehaltsspanne</span>
-                  <span style={styles.metaValue}>{profile.salaryMin || '?'}–{profile.salaryMax || '?'} €</span>
                 </div>
               )}
               {profile.remoteOptions?.length > 0 && (

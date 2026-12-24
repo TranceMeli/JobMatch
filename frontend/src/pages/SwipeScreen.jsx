@@ -2,6 +2,8 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import SwipeButtons from '../components/SwipeButtons'
 import SwipeCard from '../components/SwipeCard'
 import Icon from '../components/Icon'
+import { ReportDialog } from '../components/ReportDialog'
+import { Field } from '../components/Form'
 import { getMatchingCandidates, undoInterest } from '../api'
 import { useBreakpoint, widthFor } from '../hooks/useBreakpoint'
 
@@ -144,7 +146,10 @@ const styles = {
   },
 }
 
-export default function SwipeScreen({ role, jobType, onInterest, onShowMatches }) {
+// Ein Unternehmen kann mehrere Stellen haben, deshalb gehört die Stelle zum Schlüssel
+const cardKey = (card) => `${card.userId}-${card.jobId}`
+
+export default function SwipeScreen({ role, jobType, job, choices = [], onChoose, onInterest, onShowMatches, onBlocked }) {
   const [cards, setCards] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -152,6 +157,8 @@ export default function SwipeScreen({ role, jobType, onInterest, onShowMatches }
   const [lastSwipe, setLastSwipe] = useState(null)
   const [match, setMatch] = useState(null)
   const [announcement, setAnnouncement] = useState('')
+  const [reporting, setReporting] = useState(null)
+  const [reloadKey, setReloadKey] = useState(0)
   const matchHeadingRef = useRef(null)
   // react-tinder-card ruft onSwipe mit dem Handler vom ersten Render auf – deshalb die Karten per Ref lesen
   const cardsRef = useRef(cards)
@@ -160,6 +167,7 @@ export default function SwipeScreen({ role, jobType, onInterest, onShowMatches }
   }, [cards])
 
   const isApplicant = role === 'User'
+  const jobId = job?.id
 
   const refs = useMemo(
     () => cards.map(() => React.createRef()),
@@ -172,9 +180,11 @@ export default function SwipeScreen({ role, jobType, onInterest, onShowMatches }
     async function load() {
       setLoading(true)
       setError(null)
+      setLastSwipe(null)
+      setMatch(null)
 
       try {
-        const result = await getMatchingCandidates(jobType)
+        const result = await getMatchingCandidates(isApplicant ? { jobType } : { jobId })
 
         if (!active) return
 
@@ -196,7 +206,7 @@ export default function SwipeScreen({ role, jobType, onInterest, onShowMatches }
     return () => {
       active = false
     }
-  }, [jobType])
+  }, [isApplicant, jobType, jobId, reloadKey])
 
   useEffect(() => {
     if (match) matchHeadingRef.current?.focus()
@@ -206,8 +216,8 @@ export default function SwipeScreen({ role, jobType, onInterest, onShowMatches }
     if (dir !== 'left' && dir !== 'right') return
 
     const positive = dir === 'right'
-    const index = cardsRef.current.findIndex((c) => c.userId === card.userId)
-    const request = Promise.resolve(onInterest?.(card.userId, positive))
+    const index = cardsRef.current.findIndex((c) => cardKey(c) === cardKey(card))
+    const request = Promise.resolve(onInterest?.(card, positive))
 
     setCurrentIndex((previous) => previous - 1)
     setLastSwipe({ index, card, request })
@@ -217,13 +227,13 @@ export default function SwipeScreen({ role, jobType, onInterest, onShowMatches }
       if (result?.matched) {
         // Ein Match lässt sich nicht rückgängig machen
         setLastSwipe(null)
-        setMatch({ name: card.name, score: result.matchScore })
+        setMatch({ name: card.name, jobTitle: job?.title ?? card.title, score: result.matchScore })
       }
     })
   }
 
   async function swipe(dir) {
-    if (currentIndex < 0 || match) return
+    if (currentIndex < 0 || match || reporting) return
     await refs[currentIndex].current.swipe(dir)
   }
 
@@ -235,7 +245,7 @@ export default function SwipeScreen({ role, jobType, onInterest, onShowMatches }
 
     try {
       await request
-      await undoInterest(card.userId, jobType)
+      await undoInterest(card.jobId, card.userId)
       await refs[index]?.current?.restoreCard()
       setCurrentIndex(index)
       setAnnouncement(`Bewertung von ${card.name} zurückgenommen.`)
@@ -280,12 +290,21 @@ export default function SwipeScreen({ role, jobType, onInterest, onShowMatches }
       <div style={contentStyle}>
         <div style={styles.header}>
           <h1 style={styles.headerTitle}>
-            {isApplicant ? `Jobs für ${jobType}` : `Kandidaten für ${jobType}`}
+            {isApplicant ? `Jobs für ${jobType}` : `Kandidaten für ${job?.title}`}
           </h1>
           {!loading && hasCards && (
             <div style={styles.count}>{position} von {cards.length}</div>
           )}
         </div>
+
+        {choices.length > 1 && (
+          <div style={{ width: '100%' }}>
+            <Field id="swipe-choice" as="select" label={isApplicant ? 'Jobkategorie' : 'Stelle'}
+              value={isApplicant ? jobType : jobId} onChange={(e) => onChoose(e.target.value)}>
+              {choices.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+            </Field>
+          </div>
+        )}
 
         <div className="sr-only" aria-live="polite">{announcement}</div>
 
@@ -312,7 +331,7 @@ export default function SwipeScreen({ role, jobType, onInterest, onShowMatches }
               </div>
             )}
             <p style={styles.matchText}>
-              Ihr habt beide Interesse gezeigt. Der Kontakt ist jetzt in {isApplicant ? 'deinen' : 'euren'} Matches freigeschaltet.
+              Ihr habt beide Interesse gezeigt, es geht um „{match.jobTitle}“. Der Kontakt ist jetzt in {isApplicant ? 'deinen' : 'euren'} Matches freigeschaltet.
             </p>
             <div style={styles.matchActions}>
               <button type="button" style={styles.primary} onClick={onShowMatches}>
@@ -335,7 +354,7 @@ export default function SwipeScreen({ role, jobType, onInterest, onShowMatches }
                   </div>
                   <h2 style={styles.emptyTitle}>Alles gesehen</h2>
                   <p style={styles.emptySub}>
-                    Für diese Jobkategorie gibt es gerade keine weiteren Profile.
+                    {isApplicant ? 'Für diese Jobkategorie gibt es gerade keine weiteren Stellen.' : 'Für diese Stelle gibt es gerade keine weiteren Bewerber.'}{' '}
                     Schau später wieder vorbei.
                   </p>
                 </div>
@@ -343,11 +362,12 @@ export default function SwipeScreen({ role, jobType, onInterest, onShowMatches }
               {/* Offene Karten plus die zuletzt bewertete, damit „Rückgängig“ sie zurückholen kann */}
               {cards.map((card, index) => (index <= currentIndex || index === lastSwipe?.index) && (
                 <SwipeCard
-                  key={card.userId}
+                  key={cardKey(card)}
                   ref={refs[index]}
                   card={{ ...card, onSwipe: handleSwipe }}
                   isJob={isApplicant}
                   swiped={index > currentIndex}
+                  onReport={setReporting}
                 />
               ))}
             </div>
@@ -371,6 +391,18 @@ export default function SwipeScreen({ role, jobType, onInterest, onShowMatches }
           </>
         )}
       </div>
+
+      {reporting && (
+        <ReportDialog
+          target={{ userId: reporting.userId, jobId: reporting.jobId, name: reporting.name }}
+          onClose={() => setReporting(null)}
+          onDone={(blocked) => {
+            if (!blocked) return
+            setReloadKey((previous) => previous + 1)
+            onBlocked?.()
+          }}
+        />
+      )}
     </div>
   )
 }

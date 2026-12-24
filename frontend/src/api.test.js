@@ -138,6 +138,20 @@ describe('api.js – Fehlermeldungen', () => {
   })
 })
 
+describe('api.js – Jobkategorien mit Schrägstrich', () => {
+  beforeEach(() => http.request.mockReset())
+
+  it('kodiert den Schrägstrich, damit er kein Pfadtrenner wird', async () => {
+    http.request.mockResolvedValue({ data: {} })
+
+    await api.saveQuestionnaire('UX/UI Designer', {})
+    await api.getMatchingCandidates({ jobType: 'UX/UI Designer' })
+
+    expect(http.request.mock.calls[0][0].url).toBe('/api/questionnaires/UX%2FUI%20Designer')
+    expect(http.request.mock.calls[1][0].url).toBe('/api/matching/candidates?jobType=UX%2FUI+Designer')
+  })
+})
+
 describe('api.js – Spiegelfragen und Abgleich', () => {
   beforeEach(() => http.request.mockReset())
 
@@ -149,11 +163,11 @@ describe('api.js – Spiegelfragen und Abgleich', () => {
     expect(http.request.mock.calls[0][0].url).toBe('/api/questionnaires/Junior%20Developer/mirror')
   })
 
-  it('kodiert Ziel und Jobkategorie beim Abgleich', async () => {
+  it('kodiert Ziel und Stelle beim Abgleich', async () => {
     http.request.mockResolvedValueOnce({ data: {} })
 
-    await api.getComparison('a b', 'Junior Developer')
+    await api.getComparison('a b', 7)
 
-    expect(http.request.mock.calls[0][0].url).toBe('/api/matching/compare?targetUserId=a%20b&jobType=Junior%20Developer')
+    expect(http.request.mock.calls[0][0].url).toBe('/api/matching/compare?targetUserId=a+b&jobId=7')
   })
 })

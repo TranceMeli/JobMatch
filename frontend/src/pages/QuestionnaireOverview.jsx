@@ -241,6 +241,7 @@ export default function QuestionnaireOverview({
   onEdit,
   onBack,
   onMirror,
+  onChangeType,
 }) {
   const [questions, setQuestions] = useState([])
   const [answers, setAnswers] = useState({})
@@ -358,6 +359,10 @@ export default function QuestionnaireOverview({
               {' '}
               <button type="button" style={styles.linkBtn} onClick={onMirror}>
                 So werden die Fragen gespiegelt
+              </button>
+              {' · '}
+              <button type="button" style={styles.linkBtn} onClick={onChangeType}>
+                Andere Jobkategorie
               </button>
             </>
           )}

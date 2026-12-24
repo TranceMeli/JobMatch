@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import AuthForm from './AuthForm'
 import { login, register } from '../api'
@@ -93,5 +93,63 @@ describe('AuthForm', () => {
     expect(screen.getByText('Gib deinen Vornamen ein.')).toBeInTheDocument()
     expect(screen.getByText('Das Passwort muss mindestens 8 Zeichen lang sein.')).toBeInTheDocument()
     expect(register).not.toHaveBeenCalled()
+  })
+
+  async function fillRegistration() {
+    await userEvent.type(screen.getByLabelText('Vorname'), 'Nele')
+    await userEvent.type(screen.getByLabelText('Nachname'), 'Neumann')
+    await userEvent.type(screen.getByLabelText('E-Mail'), 'nele@beispiel.de')
+    await userEvent.type(screen.getByLabelText('Passwort'), 'Sicher123!')
+  }
+
+  it('registriert Unternehmen mit Firmenname und führt zur E-Mail-Bestätigung statt zur Anmeldung', async () => {
+    register.mockResolvedValue({})
+    const onUnconfirmed = vi.fn()
+    render(<AuthForm onAuthenticated={vi.fn()} onUnconfirmed={onUnconfirmed} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Registrieren' }))
+
+    expect(screen.queryByLabelText('Unternehmen')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('radio', { name: /Wir stellen ein/ }))
+    await fillRegistration()
+    await userEvent.click(screen.getByRole('button', { name: 'Unternehmenskonto erstellen' }))
+    expect(screen.getByText('Gib den Namen des Unternehmens ein.')).toBeInTheDocument()
+
+    await userEvent.type(screen.getByLabelText('Unternehmen'), 'Nordlicht GmbH')
+    await userEvent.click(screen.getByRole('button', { name: 'Unternehmenskonto erstellen' }))
+
+    expect(register).toHaveBeenCalledWith(expect.objectContaining({ accountType: 'company', companyName: 'Nordlicht GmbH' }))
+    expect(login).not.toHaveBeenCalled()
+    expect(onUnconfirmed).toHaveBeenCalledWith('nele@beispiel.de')
+  })
+
+  it('nennt die Passwortregeln, wenn die API das Passwort ablehnt', async () => {
+    register.mockRejectedValue(apiError(400))
+    render(<AuthForm onAuthenticated={vi.fn()} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Registrieren' }))
+    await fillRegistration()
+    await userEvent.click(screen.getByRole('button', { name: 'Konto erstellen' }))
+
+    expect(await screen.findByText(/Das Passwort braucht .* Sonderzeichen/)).toBeInTheDocument()
+  })
+
+  it('führt bei unbestätigter Adresse zur Bestätigung', async () => {
+    login.mockRejectedValue(Object.assign(apiError(403), { code: 'email_unconfirmed' }))
+    const onUnconfirmed = vi.fn()
+    render(<AuthForm onAuthenticated={vi.fn()} onUnconfirmed={onUnconfirmed} />)
+
+    await userEvent.type(screen.getByLabelText('E-Mail'), 'nele@beispiel.de')
+    await userEvent.type(screen.getByLabelText('Passwort'), 'Sicher123!{Enter}')
+
+    await waitFor(() => expect(onUnconfirmed).toHaveBeenCalledWith('nele@beispiel.de'))
+  })
+
+  it('übernimmt die eingegebene Adresse bei „Passwort vergessen?“', async () => {
+    const onForgotPassword = vi.fn()
+    render(<AuthForm onAuthenticated={vi.fn()} onForgotPassword={onForgotPassword} />)
+
+    await userEvent.type(screen.getByLabelText('E-Mail'), 'nele@beispiel.de')
+    await userEvent.click(screen.getByRole('button', { name: 'Passwort vergessen?' }))
+
+    expect(onForgotPassword).toHaveBeenCalledWith('nele@beispiel.de')
   })
 })

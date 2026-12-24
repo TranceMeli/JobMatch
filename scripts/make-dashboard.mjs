@@ -11,7 +11,7 @@ const RESULTS = path.join(ROOT, 'TestResults')
 const LCP_BUDGET = 2500
 const CLS_BUDGET = 0.1
 
-const SECURITY_CLASSES = ['SecurityTests', 'ProfileTests', 'SessionTests', 'MatchingEdgeCaseTests', 'StartupTests', 'RateLimitTests']
+const SECURITY_CLASSES = ['SecurityTests', 'ProfileTests', 'SessionTests', 'MatchingEdgeCaseTests', 'StartupTests', 'RateLimitTests', 'AccountAccessTests', 'AccountDataTests', 'SafetyTests']
 
 // ---- Einlesen: fehlt eine Datei oder ist sie unlesbar, gilt der Teil als „nicht gelaufen“ ----
 

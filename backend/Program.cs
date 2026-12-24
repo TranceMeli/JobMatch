@@ -9,6 +9,7 @@ using RefreshTokens.Api.Data;
 using RefreshTokens.Api.Entities;
 using RefreshTokens.Api.Services;
 using System.Globalization;
+using System.Security.Claims;
 using System.Text;
 using System.Threading.RateLimiting;
 
@@ -39,11 +40,24 @@ builder.Services.AddIdentityCore<ApplicationUser>(options =>
     options.User.RequireUniqueEmail = true;
 })
     .AddRoles<IdentityRole>()
-    .AddEntityFrameworkStores<AppDbContext>();
+    .AddEntityFrameworkStores<AppDbContext>()
+    .AddDefaultTokenProviders(); // Links zum Bestätigen und Zurücksetzen, 24 Stunden gültig
+
+builder.Services.AddDataProtection();
 
 builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddSingleton<MatchingService>();
+builder.Services.AddSingleton(new FrontendLinks(frontendUrls));
 
+if (builder.Environment.IsDevelopment())
+{
+    builder.Services.AddSingleton<DevMailbox>();
+    builder.Services.AddSingleton<IEmailSender>(sp => sp.GetRequiredService<DevMailbox>());
+}
+else
+{
+    builder.Services.AddSingleton<IEmailSender, UnconfiguredEmailSender>();
+}
 
 builder.Services.AddCors(options =>
 {
@@ -67,6 +81,17 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidAudience = jwtSettings.Audience,
             ValidateLifetime = true,
             ClockSkew = TimeSpan.FromSeconds(30),
+        };
+
+        // Ein Access-Token bleibt nach dem Löschen des Kontos noch Minuten gültig – ohne Konto wird es abgelehnt
+        options.Events = new JwtBearerEvents
+        {
+            OnTokenValidated = async context =>
+            {
+                var userId = context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier) ?? context.Principal?.FindFirstValue("sub");
+                var db = context.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
+                if (!await db.Users.AnyAsync(u => u.Id == userId)) context.Fail("Das Konto existiert nicht mehr.");
+            },
         };
     });
 
@@ -116,6 +141,7 @@ using (var scope = app.Services.CreateScope())
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
     await db.Database.MigrateAsync();
+    await DbSeeder.EnsureRolesAsync(app.Services);
 
     // Demo-Konten mit bekannten Passwörtern nur lokal anlegen
     if (app.Environment.IsDevelopment())

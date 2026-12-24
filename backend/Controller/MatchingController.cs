@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
@@ -11,105 +10,93 @@ using RefreshTokens.Api.Services;
 
 namespace RefreshTokens.Api.Controllers;
 
+/// <summary>
+/// Matching pro Stelle: Bewerber bewerten Stellen, Unternehmen bewerten Bewerber für eine ihrer Stellen.
+/// Die Antworten im Fragebogen gelten pro Jobkategorie.
+/// </summary>
 [ApiController]
 [Route("api/matching")]
 [Authorize]
-public class MatchingController : ControllerBase
+public class MatchingController(
+    AppDbContext db,
+    UserManager<ApplicationUser> userManager,
+    MatchingService matchingService,
+    IEmailSender email,
+    FrontendLinks links) : ApiControllerBase
 {
-    private readonly AppDbContext _db;
-    private readonly UserManager<ApplicationUser> _userManager;
-    private readonly MatchingService _matchingService;
+    private const string QuestionnaireMissing = "Bitte beantworte zuerst den Fragebogen für diese Jobkategorie.";
 
-    public MatchingController(
-        AppDbContext db,
-        UserManager<ApplicationUser> userManager,
-        MatchingService matchingService)
+    /// <summary>Bewerber fragen mit <paramref name="jobType"/> nach Stellen, Unternehmen mit <paramref name="jobId"/> nach Bewerbern.</summary>
+    [HttpGet("candidates")]
+    public async Task<IActionResult> GetCandidates([FromQuery] string? jobType, [FromQuery] int? jobId)
     {
-        _db = db;
-        _userManager = userManager;
-        _matchingService = matchingService;
+        if (!await db.Profiles.AnyAsync(x => x.UserId == UserId))
+            return Invalid("Bitte erstelle zuerst dein Profil.");
+
+        return IsApplicant ? await GetJobsForApplicantAsync(jobType) : await GetApplicantsForJobAsync(jobId);
     }
 
-    private string UserId =>
-        User.FindFirstValue(ClaimTypes.NameIdentifier)
-        ?? User.FindFirstValue("sub")
-        ?? throw new InvalidOperationException("Keine User-ID im Token gefunden.");
-
-    private bool IsApplicant => User.IsInRole(Roles.User);
-
-    [HttpGet("candidates")]
-    public async Task<IActionResult> GetCandidates([FromQuery] string jobType)
+    private async Task<IActionResult> GetJobsForApplicantAsync(string? jobType)
     {
-        try
-        {
-            QuestionnaireCatalog.EnsureJobType(jobType);
-        }
-        catch (KeyNotFoundException ex)
-        {
-            return NotFound(new { error = ex.Message });
-        }
+        if (!QuestionnaireCatalog.IsKnown(jobType))
+            return Missing(QuestionnaireCatalog.UnknownMessage(jobType));
 
-        var normalizedJobType = QuestionnaireCatalog.GetJobTypes()
-            .First(x => string.Equals(x, jobType, StringComparison.OrdinalIgnoreCase));
+        var category = QuestionnaireCatalog.Normalize(jobType!);
+        var own = await FindResponseAsync(UserId, category);
+        if (own is null) return Invalid(QuestionnaireMissing);
 
-        var ownResponse = await _db.QuestionnaireResponses
-            .FirstOrDefaultAsync(x => x.UserId == UserId && x.JobType == normalizedJobType);
+        var hidden = HiddenUserIds();
+        var rated = db.Interests.Where(x => x.FromUserId == UserId).Select(x => x.JobId);
+        var rows = await (
+            from job in db.JobPostings
+            where job.JobType == category && job.IsActive && !hidden.Contains(job.CompanyUserId) && !rated.Contains(job.Id)
+            join profile in db.Profiles on job.CompanyUserId equals profile.UserId
+            join response in db.QuestionnaireResponses on
+                new { UserId = job.CompanyUserId, job.JobType } equals new { response.UserId, response.JobType }
+            select new { job, profile.Name, response }).AsNoTracking().ToListAsync();
 
-        if (ownResponse is null)
-        {
-            return BadRequest(new { error = "Bitte beantworte zuerst den Fragebogen für diese Jobkategorie." });
-        }
+        return Ok(rows
+            .Select(x =>
+            {
+                var score = matchingService.Calculate(own, ForJob(x.response, x.job));
+                return new MatchCandidateDto(
+                    x.job.CompanyUserId, x.job.Id, x.Name, x.job.Title, x.job.Location, x.job.WorkModel, x.job.SalaryMin, x.job.SalaryMax,
+                    x.job.Skills, x.job.Tasks, category, score.Score, score.Reasons);
+            })
+            .OrderByDescending(x => x.MatchScore)
+            .ToList());
+    }
 
-        var currentUser = await _userManager.FindByIdAsync(UserId);
-        if (currentUser is null)
-            return Unauthorized();
+    private async Task<IActionResult> GetApplicantsForJobAsync(int? jobId)
+    {
+        var job = await db.JobPostings.AsNoTracking().FirstOrDefaultAsync(x => x.Id == jobId && x.CompanyUserId == UserId);
+        if (job is null) return Missing("Diese Stelle gibt es nicht.");
+        if (!job.IsActive) return Invalid("Diese Stelle ist pausiert. Aktiviere sie, um Bewerber zu sehen.");
 
-        var targetResponses = await _db.QuestionnaireResponses
-            .Where(x => x.JobType == normalizedJobType && x.UserId != UserId)
-            .ToListAsync();
+        var own = await FindResponseAsync(UserId, job.JobType);
+        if (own is null) return Invalid(QuestionnaireMissing);
 
-        var actedOn = await _db.Interests
-            .Where(x => x.FromUserId == UserId && x.JobType == normalizedJobType)
-            .Select(x => x.ToUserId)
-            .ToHashSetAsync();
+        var hidden = HiddenUserIds();
+        var rated = db.Interests.Where(x => x.FromUserId == UserId && x.JobId == job.Id).Select(x => x.ToUserId);
+        var applicants = UsersInRole(Roles.User);
+        var rows = await (
+            from response in db.QuestionnaireResponses
+            where response.JobType == job.JobType && applicants.Contains(response.UserId) &&
+                !hidden.Contains(response.UserId) && !rated.Contains(response.UserId)
+            join profile in db.Profiles on response.UserId equals profile.UserId
+            select new { response, profile }).AsNoTracking().ToListAsync();
 
-        var currentProfile = await _db.Profiles.FindAsync(UserId);
-        if (currentProfile is null)
-            return BadRequest(new { error = "Bitte erstelle zuerst dein Profil." });
-
-        var result = new List<MatchCandidateDto>();
-
-        foreach (var response in targetResponses.Where(x => !actedOn.Contains(x.UserId)))
-        {
-            var targetUser = await _userManager.FindByIdAsync(response.UserId);
-            if (targetUser is null)
-                continue;
-
-            var targetRoles = await _userManager.GetRolesAsync(targetUser);
-            var targetIsApplicant = targetRoles.Contains(Roles.User);
-
-            if (targetIsApplicant == IsApplicant)
-                continue;
-
-            var targetProfile = await _db.Profiles.FindAsync(response.UserId);
-            if (targetProfile is null)
-                continue;
-
-            var applicantProfile = IsApplicant ? currentProfile : targetProfile;
-            var companyProfile = IsApplicant ? targetProfile : currentProfile;
-            var applicantResponse = IsApplicant ? ownResponse : response;
-            var companyResponse = IsApplicant ? response : ownResponse;
-
-            var score = _matchingService.Calculate(
-                applicantProfile,
-                applicantResponse,
-                companyProfile,
-                companyResponse);
-
-            result.Add(BuildCandidate(targetUser, targetProfile, normalizedJobType, targetIsApplicant, score));
-        }
-
-        return Ok(result
+        var company = ForJob(own, job);
+        return Ok(rows
+            .Select(x =>
+            {
+                var data = ParseObject(x.profile.Data);
+                var title = GetString(data, "desiredPosition");
+                var score = matchingService.Calculate(x.response, company);
+                return new MatchCandidateDto(
+                    x.profile.UserId, job.Id, x.profile.Name, title.Length > 0 ? title : job.JobType, GetString(data, "location"), null, null, null,
+                    GetStrings(data, "skills"), GetString(data, "bio"), job.JobType, score.Score, score.Reasons);
+            })
             .OrderByDescending(x => x.MatchScore)
             .ToList());
     }
@@ -117,194 +104,113 @@ public class MatchingController : ControllerBase
     [HttpPost("interest")]
     public async Task<IActionResult> SetInterest([FromBody] SaveInterestRequest request)
     {
-        if (request.TargetUserId == UserId)
-            return BadRequest(new { error = "Du kannst kein Interesse an deinem eigenen Profil speichern." });
+        var job = await db.JobPostings.FindAsync(request.JobId);
+        if (job is null || (!IsApplicant && job.CompanyUserId != UserId))
+            return Missing("Diese Stelle gibt es nicht.");
 
-        try
-        {
-            QuestionnaireCatalog.EnsureJobType(request.JobType);
-        }
-        catch (KeyNotFoundException ex)
-        {
-            return NotFound(new { error = ex.Message });
-        }
+        var targetId = IsApplicant ? job.CompanyUserId : request.TargetUserId;
+        if (string.IsNullOrEmpty(targetId)) return Invalid("Es fehlt, wen du bewertest.");
+        if (targetId == UserId) return Invalid("Du kannst kein Interesse an deinem eigenen Profil speichern.");
 
-        var normalizedJobType = QuestionnaireCatalog.GetJobTypes()
-            .First(x => string.Equals(x, request.JobType, StringComparison.OrdinalIgnoreCase));
+        // Bewerber dürfen über die Stelle nur deren Unternehmen bewerten, Unternehmen nur Bewerber
+        var validTarget = IsApplicant
+            ? request.TargetUserId is null || request.TargetUserId == targetId
+            : await UsersInRole(Roles.User).ContainsAsync(targetId);
+        if (!validTarget) return Invalid("Nur Bewerber und Unternehmen können miteinander gematcht werden.");
 
-        var ownResponse = await _db.QuestionnaireResponses
-            .FirstOrDefaultAsync(x => x.UserId == UserId && x.JobType == normalizedJobType);
-        var targetResponse = await _db.QuestionnaireResponses
-            .FirstOrDefaultAsync(x => x.UserId == request.TargetUserId && x.JobType == normalizedJobType);
+        if (await HiddenUserIds().ContainsAsync(targetId)) return Missing("Profil nicht gefunden.");
+        if (!job.IsActive) return Conflict(new { error = "Diese Stelle ist gerade pausiert." });
 
-        if (ownResponse is null || targetResponse is null)
-        {
-            return BadRequest(new { error = "Für beide Seiten muss zuerst der passende Fragebogen beantwortet werden." });
-        }
+        var own = await FindResponseAsync(UserId, job.JobType);
+        var other = await FindResponseAsync(targetId, job.JobType);
+        if (own is null || other is null)
+            return Invalid("Für beide Seiten muss zuerst der passende Fragebogen beantwortet werden.");
 
-        var targetUser = await _userManager.FindByIdAsync(request.TargetUserId);
-        var currentUser = await _userManager.FindByIdAsync(UserId);
-
-        if (targetUser is null || currentUser is null)
-            return NotFound(new { error = "Profil nicht gefunden." });
-
-        var ownRoles = await _userManager.GetRolesAsync(currentUser);
-        var targetRoles = await _userManager.GetRolesAsync(targetUser);
-
-        if (ownRoles.Contains(Roles.User) == targetRoles.Contains(Roles.User))
-            return BadRequest(new { error = "Nur Bewerber und Unternehmen können miteinander gematcht werden." });
-
-        var interest = await _db.Interests
-            .FirstOrDefaultAsync(x =>
-                x.FromUserId == UserId &&
-                x.ToUserId == request.TargetUserId &&
-                x.JobType == normalizedJobType);
-
+        var interest = await db.Interests.FirstOrDefaultAsync(x => x.FromUserId == UserId && x.ToUserId == targetId && x.JobId == job.Id);
+        var wasPositive = interest?.IsPositive == true;
         if (interest is null)
         {
-            interest = new Interest
-            {
-                FromUserId = UserId,
-                ToUserId = request.TargetUserId,
-                JobType = normalizedJobType,
-                IsPositive = request.Positive,
-                CreatedAt = DateTime.UtcNow
-            };
-            _db.Interests.Add(interest);
+            interest = new Interest { FromUserId = UserId, ToUserId = targetId, JobId = job.Id };
+            db.Interests.Add(interest);
         }
-        else
-        {
-            interest.IsPositive = request.Positive;
-            interest.CreatedAt = DateTime.UtcNow;
-        }
+        interest.IsPositive = request.Positive;
+        interest.CreatedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync();
 
-        await _db.SaveChangesAsync();
+        var matched = request.Positive && await IsLikedByAsync(targetId, job.Id);
+        if (matched && !wasPositive) await NotifyAsync(targetId, job);
 
-        var matched = request.Positive && await _db.Interests.AnyAsync(x =>
-            x.FromUserId == request.TargetUserId &&
-            x.ToUserId == UserId &&
-            x.JobType == normalizedJobType &&
-            x.IsPositive);
-
-        MatchResult? score = null;
-
-        if (matched)
-        {
-            var currentProfile = await _db.Profiles.FindAsync(UserId);
-            var targetProfile = await _db.Profiles.FindAsync(request.TargetUserId);
-
-            if (currentProfile is not null && targetProfile is not null)
-            {
-                score = IsApplicant
-                    ? _matchingService.Calculate(currentProfile, ownResponse, targetProfile, targetResponse)
-                    : _matchingService.Calculate(targetProfile, targetResponse, currentProfile, ownResponse);
-            }
-        }
-
+        var score = matched ? CalculateFor(own, other, job) : null;
         return Ok(new
         {
             matched,
-            jobType = normalizedJobType,
+            jobId = job.Id,
             matchScore = score?.Score,
-            matchReasons = score?.Reasons ?? Array.Empty<string>()
+            matchReasons = score?.Reasons ?? [],
         });
     }
 
     [HttpDelete("interest")]
-    public async Task<IActionResult> UndoInterest([FromQuery] string targetUserId, [FromQuery] string jobType)
+    public async Task<IActionResult> UndoInterest([FromQuery] string targetUserId, [FromQuery] int jobId)
     {
-        var interest = await _db.Interests
-            .FirstOrDefaultAsync(x =>
-                x.FromUserId == UserId &&
-                x.ToUserId == targetUserId &&
-                x.JobType.ToLower() == jobType.ToLower());
-
-        if (interest is null)
-            return NotFound(new { error = "Diese Bewertung wurde nicht gefunden." });
+        var interest = await db.Interests
+            .FirstOrDefaultAsync(x => x.FromUserId == UserId && x.ToUserId == targetUserId && x.JobId == jobId);
+        if (interest is null) return Missing("Diese Bewertung wurde nicht gefunden.");
 
         // Ein bestehendes Match wird nicht stillschweigend aufgelöst
-        var isMatch = interest.IsPositive && await _db.Interests.AnyAsync(x =>
-            x.FromUserId == targetUserId &&
-            x.ToUserId == UserId &&
-            x.JobType == interest.JobType &&
-            x.IsPositive);
-
-        if (isMatch)
+        if (interest.IsPositive && await IsLikedByAsync(targetUserId, jobId))
             return Conflict(new { error = "Aus dieser Bewertung ist bereits ein Match entstanden." });
 
-        _db.Interests.Remove(interest);
-        await _db.SaveChangesAsync();
-
+        db.Interests.Remove(interest);
+        await db.SaveChangesAsync();
         return NoContent();
     }
 
     [HttpGet("matches")]
     public async Task<IActionResult> GetMatches()
     {
-        var positiveOutgoing = await _db.Interests
-            .Where(x => x.FromUserId == UserId && x.IsPositive)
-            .ToListAsync();
+        var rows = await (
+            from interest in OwnMatches()
+            join profile in db.Profiles on interest.ToUserId equals profile.UserId
+            join user in db.Users on interest.ToUserId equals user.Id
+            join other in db.QuestionnaireResponses on
+                new { UserId = interest.ToUserId, interest.Job!.JobType } equals new { other.UserId, other.JobType }
+            join own in db.QuestionnaireResponses on
+                new { interest.Job!.JobType, UserId = interest.FromUserId } equals new { own.JobType, own.UserId }
+            select new { interest.MatchSeenAt, job = interest.Job!, profile, user.Email, other, own }).AsNoTracking().ToListAsync();
 
-        var result = new List<MatchDto>();
-
-        foreach (var interest in positiveOutgoing)
-        {
-            var reciprocal = await _db.Interests.AnyAsync(x =>
-                x.FromUserId == interest.ToUserId &&
-                x.ToUserId == UserId &&
-                x.JobType == interest.JobType &&
-                x.IsPositive);
-
-            if (!reciprocal)
-                continue;
-
-            var targetUser = await _userManager.FindByIdAsync(interest.ToUserId);
-            var targetProfile = await _db.Profiles.FindAsync(interest.ToUserId);
-            var ownProfile = await _db.Profiles.FindAsync(UserId);
-            var targetResponse = await _db.QuestionnaireResponses
-                .FirstOrDefaultAsync(x => x.UserId == interest.ToUserId && x.JobType == interest.JobType);
-            var ownResponse = await _db.QuestionnaireResponses
-                .FirstOrDefaultAsync(x => x.UserId == UserId && x.JobType == interest.JobType);
-
-            if (targetUser is null || targetProfile is null || ownProfile is null ||
-                targetResponse is null || ownResponse is null)
-                continue;
-
-            var targetRoles = await _userManager.GetRolesAsync(targetUser);
-            var targetIsApplicant = targetRoles.Contains(Roles.User);
-
-            var score = IsApplicant
-                ? _matchingService.Calculate(ownProfile, ownResponse, targetProfile, targetResponse)
-                : _matchingService.Calculate(targetProfile, targetResponse, ownProfile, ownResponse);
-
-            var profileData = ParseProfile(targetProfile.Data);
-            var title = targetIsApplicant
-                ? GetString(profileData, "desiredPosition")
-                : GetString(profileData, "jobtitle");
-
-            var location = targetIsApplicant
-                ? GetString(profileData, "location")
-                : GetFirstString(profileData, "locations");
-
-            var linkedIn = targetIsApplicant
-                ? GetString(profileData, "linkedinUrl")
-                : null;
-
-            result.Add(new MatchDto(
-                targetUser.Id,
-                targetProfile.Name,
-                string.IsNullOrWhiteSpace(title) ? interest.JobType : title,
-                location,
-                interest.JobType,
-                score.Score,
-                score.Reasons,
-                targetUser.Email,
-                linkedIn));
-        }
-
-        return Ok(result
-            .OrderByDescending(x => x.MatchScore)
+        return Ok(rows
+            .Select(x =>
+            {
+                var score = CalculateFor(x.own, x.other, x.job);
+                var data = ParseObject(x.profile.Data);
+                var title = IsApplicant ? x.job.Title : GetString(data, "desiredPosition");
+                var linkedIn = IsApplicant ? null : GetString(data, "linkedinUrl");
+                return new MatchDto(
+                    x.profile.UserId,
+                    x.job.Id,
+                    x.job.Title,
+                    x.profile.Name,
+                    title.Length > 0 ? title : x.job.JobType,
+                    IsApplicant ? x.job.Location : GetString(data, "location"),
+                    x.job.JobType,
+                    score.Score,
+                    score.Reasons,
+                    x.Email,
+                    linkedIn,
+                    x.MatchSeenAt is null);
+            })
+            .OrderByDescending(x => x.IsNew).ThenByDescending(x => x.MatchScore)
             .ToList());
+    }
+
+    /// <summary>Markiert alle Matches als gesehen, sobald die Match-Liste geöffnet wurde.</summary>
+    [HttpPost("matches/seen")]
+    public async Task<IActionResult> MarkMatchesSeen()
+    {
+        await OwnMatches().Where(x => x.MatchSeenAt == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.MatchSeenAt, DateTime.UtcNow));
+        return NoContent();
     }
 
     /// <summary>
@@ -312,36 +218,19 @@ public class MatchingController : ControllerBase
     /// vorher sieht niemand die einzelnen Antworten der Gegenseite.
     /// </summary>
     [HttpGet("compare")]
-    public async Task<IActionResult> Compare([FromQuery] string targetUserId, [FromQuery] string jobType)
+    public async Task<IActionResult> Compare([FromQuery] string targetUserId, [FromQuery] int jobId)
     {
-        try
-        {
-            QuestionnaireCatalog.EnsureJobType(jobType);
-        }
-        catch (KeyNotFoundException ex)
-        {
-            return NotFound(new { error = ex.Message });
-        }
+        var job = await OwnMatches().Where(x => x.ToUserId == targetUserId && x.JobId == jobId)
+            .Select(x => x.Job!).AsNoTracking().FirstOrDefaultAsync();
+        if (job is null) return Missing("Ein Vergleich ist erst nach einem gegenseitigen Match möglich.");
 
-        var normalizedJobType = QuestionnaireCatalog.GetJobTypes()
-            .First(x => string.Equals(x, jobType, StringComparison.OrdinalIgnoreCase));
-
-        var mutual =
-            await _db.Interests.AnyAsync(x => x.FromUserId == UserId && x.ToUserId == targetUserId && x.JobType == normalizedJobType && x.IsPositive) &&
-            await _db.Interests.AnyAsync(x => x.FromUserId == targetUserId && x.ToUserId == UserId && x.JobType == normalizedJobType && x.IsPositive);
-
-        if (!mutual)
-            return NotFound(new { error = "Ein Vergleich ist erst nach einem gegenseitigen Match möglich." });
-
-        var own = await _db.QuestionnaireResponses.FirstOrDefaultAsync(x => x.UserId == UserId && x.JobType == normalizedJobType);
-        var other = await _db.QuestionnaireResponses.FirstOrDefaultAsync(x => x.UserId == targetUserId && x.JobType == normalizedJobType);
-
-        if (own is null || other is null)
-            return NotFound(new { error = "Für beide Seiten muss der Fragebogen beantwortet sein." });
+        var own = await FindResponseAsync(UserId, job.JobType);
+        var other = await FindResponseAsync(targetUserId, job.JobType);
+        if (own is null || other is null) return Missing("Für beide Seiten muss der Fragebogen beantwortet sein.");
 
         var comparison = IsApplicant
-            ? _matchingService.Compare(own, other)
-            : _matchingService.Compare(other, own);
+            ? matchingService.Compare(own, ForJob(other, job))
+            : matchingService.Compare(other, ForJob(own, job));
 
         // Aus Sicht der aufrufenden Person: "ownAnswer" = eigene Antwort
         var items = comparison.Items
@@ -358,7 +247,7 @@ public class MatchingController : ControllerBase
 
         return Ok(new
         {
-            jobType = normalizedJobType,
+            jobType = job.JobType,
             score = comparison.Score,
             matching = comparison.Matching,
             partial = comparison.Partial,
@@ -369,56 +258,78 @@ public class MatchingController : ControllerBase
         });
     }
 
-    private static MatchCandidateDto BuildCandidate(
-        ApplicationUser user,
-        Profile profile,
-        string jobType,
-        bool isApplicant,
-        MatchResult score)
+    // ---- Abfragen ----
+
+    private Task<QuestionnaireResponse?> FindResponseAsync(string userId, string jobType) =>
+        db.QuestionnaireResponses.AsNoTracking().FirstOrDefaultAsync(x => x.UserId == userId && x.JobType == jobType);
+
+    /// <summary>Blockierungen wirken in beide Richtungen.</summary>
+    private IQueryable<string> HiddenUserIds()
     {
-        var data = ParseProfile(profile.Data);
-        var title = isApplicant
-            ? GetString(data, "desiredPosition")
-            : GetString(data, "jobtitle");
-
-        var location = isApplicant
-            ? GetString(data, "location")
-            : GetFirstString(data, "locations");
-
-        var tags = isApplicant
-            ? GetStrings(data, "skills")
-            : GetStrings(data, "requiredSkills");
-
-        return new MatchCandidateDto(
-            user.Id,
-            profile.Name,
-            string.IsNullOrWhiteSpace(title) ? jobType : title,
-            location,
-            tags,
-            GetString(data, "bio"),
-            jobType,
-            score.Score,
-            score.Reasons);
+        var userId = UserId;
+        return db.Blocks
+            .Where(x => x.BlockerId == userId || x.BlockedId == userId)
+            .Select(x => x.BlockerId == userId ? x.BlockedId : x.BlockerId);
     }
 
-    private static Dictionary<string, JsonElement> ParseProfile(string json)
+    private IQueryable<string> UsersInRole(string role) =>
+        from userRole in db.UserRoles
+        join r in db.Roles on userRole.RoleId equals r.Id
+        where r.Name == role
+        select userRole.UserId;
+
+    private Task<bool> IsLikedByAsync(string otherUserId, int jobId) =>
+        db.Interests.AnyAsync(x => x.FromUserId == otherUserId && x.ToUserId == UserId && x.JobId == jobId && x.IsPositive);
+
+    private IQueryable<Interest> OwnMatches()
     {
-        return JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(json)
-            ?? new Dictionary<string, JsonElement>();
+        var userId = UserId;
+        return db.Interests.Where(x => x.FromUserId == userId && x.IsPositive &&
+            db.Interests.Any(y => y.FromUserId == x.ToUserId && y.ToUserId == userId && y.JobId == x.JobId && y.IsPositive));
     }
 
-    private static string GetString(Dictionary<string, JsonElement> data, string key)
+    // ---- Score und Benachrichtigung ----
+
+    private MatchResult CalculateFor(QuestionnaireResponse own, QuestionnaireResponse other, JobPosting job) =>
+        IsApplicant ? matchingService.Calculate(own, ForJob(other, job)) : matchingService.Calculate(other, ForJob(own, job));
+
+    /// <summary>Beim Arbeitsmodell zählt die Angabe der Stelle, nicht die allgemeine Antwort im Fragebogen.</summary>
+    private static QuestionnaireResponse ForJob(QuestionnaireResponse companyResponse, JobPosting job)
     {
-        return data.TryGetValue(key, out var element) && element.ValueKind == JsonValueKind.String
-            ? element.GetString()?.Trim() ?? string.Empty
+        var answers = ParseObject(companyResponse.AnswersJson);
+        answers["workModel"] = JsonSerializer.SerializeToElement(new[] { job.WorkModel });
+        return new QuestionnaireResponse
+        {
+            UserId = companyResponse.UserId,
+            JobType = companyResponse.JobType,
+            AnswersJson = JsonSerializer.Serialize(answers),
+        };
+    }
+
+    private async Task NotifyAsync(string recipientId, JobPosting job)
+    {
+        var recipient = await userManager.FindByIdAsync(recipientId);
+        if (recipient is not { NotifyOnMatch: true }) return;
+
+        var ownName = await db.Profiles.Where(x => x.UserId == UserId).Select(x => x.Name).FirstOrDefaultAsync();
+        await email.SendAsync(new EmailMessage(
+            recipient.Email!,
+            $"Neues Match mit {ownName}",
+            $"Ihr habt beide Interesse gezeigt, es geht um die Stelle „{job.Title}“. Der Kontakt ist jetzt freigeschaltet. " +
+            "Diese E-Mails kannst du unter „Daten und Konto“ abschalten.",
+            "Match ansehen",
+            links.Build(Request, "matches")));
+    }
+
+    // ---- Profilangaben lesen ----
+
+    private static Dictionary<string, JsonElement> ParseObject(string json) =>
+        JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(json) ?? [];
+
+    private static string GetString(Dictionary<string, JsonElement> data, string key) =>
+        data.TryGetValue(key, out var element) && element.ValueKind == JsonValueKind.String
+            ? element.GetString()!.Trim()
             : string.Empty;
-    }
-
-    private static string GetFirstString(Dictionary<string, JsonElement> data, string key)
-    {
-        var values = GetStrings(data, key);
-        return values.FirstOrDefault() ?? string.Empty;
-    }
 
     private static List<string> GetStrings(Dictionary<string, JsonElement> data, string key)
     {

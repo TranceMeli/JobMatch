@@ -46,7 +46,7 @@ public class AuthTests : IClassFixture<JobMatchFactory>
         var me = await client.GetJsonAsync("/api/auth/me");
 
         Assert.Equal(CompanyEmail, me.GetProperty("email").GetString());
-        Assert.Contains("Admin", me.GetProperty("roles").EnumerateArray().Select(r => r.GetString()));
+        Assert.Contains("Company", me.GetProperty("roles").EnumerateArray().Select(r => r.GetString()));
     }
 
     [Fact]
@@ -116,5 +116,17 @@ public class ProductionSeedingTests : IClassFixture<ProductionJobMatchFactory>
         var response = await client.PostAsJsonAsync("/api/auth/login", new { email = UserEmail, password = UserPassword });
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task In_Production_klappt_die_Registrierung_und_das_Test_Postfach_ist_nicht_erreichbar()
+    {
+        var client = _factory.CreateHttpsClient();
+
+        var register = await client.PostAsJsonAsync("/api/auth/register",
+            new { firstName = "Test", lastName = "Person", email = "prod@example.com", password = NewPassword });
+
+        Assert.Equal(HttpStatusCode.OK, register.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/api/dev/mailbox")).StatusCode);
     }
 }

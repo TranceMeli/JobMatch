@@ -64,9 +64,12 @@ function Privacy() {
       <h2 style={styles.h2}>2. Welche Daten wir verarbeiten</h2>
       <ul style={styles.ul}>
         <li><b>Konto:</b> Vor- und Nachname, E-Mail-Adresse und dein Passwort, das nur als sicherer Hash gespeichert wird.</li>
-        <li><b>Profil:</b> die Angaben, die du selbst einträgst, z. B. Position, Erfahrung, Ausbildung, Skills, Sprachen, Standort, Gehaltsvorstellung, Verfügbarkeit und Links (GitHub, LinkedIn, Portfolio). Bei Unternehmen: Branche, Größe, Standorte, Gehaltsspanne, Remote-Optionen und Benefits.</li>
+        <li><b>Profil:</b> die Angaben, die du selbst einträgst, z. B. Position, Erfahrung, Ausbildung, Skills, Sprachen, Standort, Gehaltsvorstellung, Verfügbarkeit und Links (GitHub, LinkedIn, Portfolio). Bei Unternehmen: Branche, Größe, Standorte, Remote-Optionen und Benefits.</li>
+        <li><b>Stellen (Unternehmen):</b> Titel, Jobkategorie, Standort, Arbeitsmodell, Gehaltsspanne, Skills und Aufgaben.</li>
         <li><b>Fragebogen:</b> deine Antworten für die gewählte Jobkategorie, z. B. zu Technik, Zusammenarbeit, Rahmenbedingungen (Arbeitszeit, Bürotage, Startzeitpunkt, Deutschniveau), Werten und Bewerbungsprozess, dazu Freitexte. Nur die markierten Pflichtfragen musst du beantworten, leere freiwillige Fragen werden beim Matching übersprungen.</li>
-        <li><b>Bewertungen und Matches:</b> bei wem du Interesse gezeigt oder gepasst hast, und daraus entstandene Matches.</li>
+        <li><b>Bewertungen und Matches:</b> bei wem du Interesse gezeigt oder gepasst hast, und daraus entstandene Matches, auch ob du sie schon gesehen hast.</li>
+        <li><b>Meldungen und Blockierungen:</b> wen du gemeldet oder blockiert hast, mit Grund und deiner freiwilligen Beschreibung. Die gemeldete Seite erfährt davon nichts.</li>
+        <li><b>Benachrichtigungen:</b> ob du bei einem neuen Match eine E-Mail bekommen möchtest. Dazu kommen E-Mails, die für das Konto nötig sind (Adresse bestätigen, Passwort zurücksetzen).</li>
         <li><b>Sitzung:</b> ein Anmelde-Token mit Erstell- und Ablaufdatum.</li>
       </ul>
       <p style={styles.p}>Bitte mach in Freitexten keine Angaben zu Gesundheit, Herkunft, Religion oder ähnlich sensiblen Themen. Sie werden für das Matching nicht gebraucht.</p>
@@ -75,7 +78,8 @@ function Privacy() {
       <p style={styles.p}>
         Wir verarbeiten diese Daten, um dir die Plattform bereitzustellen: dein Profil anzeigen, passende Gegenüber vorschlagen
         und bei gegenseitigem Interesse den Kontakt herstellen. Rechtsgrundlage ist die Erfüllung des Nutzungsvertrags
-        (Art. 6 Abs. 1 lit. b DSGVO).
+        (Art. 6 Abs. 1 lit. b DSGVO). Meldungen und Blockierungen verarbeiten wir, um Nutzer vor Missbrauch zu schützen
+        (Art. 6 Abs. 1 lit. f DSGVO).
       </p>
 
       <h2 style={styles.h2}>4. Matching und Profiling</h2>
@@ -93,7 +97,8 @@ function Privacy() {
 
       <h2 style={styles.h2}>5. Wer deine Daten sieht</h2>
       <ul style={styles.ul}>
-        <li>Passende Nutzer der anderen Seite sehen deine Profilkarte: Name, Position, Tags, Beschreibung und Standort, dazu Match-Score und Gründe.</li>
+        <li>Passende Nutzer der anderen Seite sehen deine Profilkarte: Name, Position, Tags, Beschreibung und Standort, dazu Match-Score und Gründe. Bei Unternehmen sehen sie die ausgeschriebene Stelle.</li>
+        <li>Wen du blockierst, der sieht dich nicht mehr, und du siehst die andere Seite nicht mehr.</li>
         <li>E-Mail-Adresse und LinkedIn werden erst nach einem gegenseitigen Match freigeschaltet.</li>
         <li>Es gibt keine Weitergabe an Dritte und keine Übermittlung in Drittländer. Schriften werden von unserem eigenen Server geladen, es gibt keine Analyse- oder Tracking-Dienste.</li>
       </ul>
@@ -110,15 +115,15 @@ function Privacy() {
         Konto-, Profil- und Fragebogendaten speichern wir, solange dein Konto besteht. Anmelde-Tokens laufen nach 7 Tagen ab.
         Zum Schutz vor dem Durchprobieren von Passwörtern zählen wir Anmelde- und Registrierungsversuche pro IP-Adresse.
         Die Adresse liegt dafür nur kurz im Arbeitsspeicher und wird nicht dauerhaft gespeichert (Art. 6 Abs. 1 lit. f DSGVO).
-        Wenn du dein Konto löschen möchtest, schreib an <a href={`mailto:${PROVIDER.privacyEmail}`}>{PROVIDER.privacyEmail}</a>. Wir löschen
-        dann alle zugehörigen Daten.
+        Dein Konto kannst du jederzeit unter „Daten und Konto“ löschen. Dabei werden alle zugehörigen Daten sofort entfernt,
+        auch Matches, Bewertungen und Meldungen.
       </p>
 
       <h2 style={styles.h2}>8. Deine Rechte</h2>
       <p style={styles.p}>
         Du hast das Recht auf Auskunft (Art. 15), Berichtigung (Art. 16), Löschung (Art. 17), Einschränkung der Verarbeitung
         (Art. 18), Datenübertragbarkeit (Art. 20) und Widerspruch (Art. 21 DSGVO). Dein Profil und deine Antworten kannst du
-        jederzeit selbst bearbeiten. Außerdem kannst du dich bei einer Datenschutz-Aufsichtsbehörde beschweren.
+        jederzeit selbst bearbeiten. Unter „Daten und Konto“ kannst du alle deine Daten als JSON-Datei herunterladen und dein Konto löschen. Außerdem kannst du dich bei einer Datenschutz-Aufsichtsbehörde beschweren.
       </p>
 
       <h2 style={styles.h2}>9. Sicherheit</h2>

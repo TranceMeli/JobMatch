@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Icon from '../components/Icon'
-import { getMatches } from '../api'
+import { BlockDialog, ReportDialog } from '../components/ReportDialog'
+import { buttons } from '../components/formStyles'
+import { getMatches, markMatchesSeen } from '../api'
 
 const styles = {
   screen: { flex: 1, padding: '24px 20px', overflowY: 'auto' },
@@ -38,7 +40,14 @@ const styles = {
     background: 'var(--color-teal-tint)',
     flexShrink: 0,
   },
-  info: { flex: 1 },
+  info: { flex: 1, minWidth: 0 },
+  cardNew: { border: '2px solid var(--color-nav-bg)', padding: '15px' },
+  newBadge: {
+    marginLeft: '8px', padding: '2px 8px', borderRadius: '20px', background: 'var(--color-nav-bg)', color: '#fff',
+    fontSize: 'var(--text-xs)', fontWeight: '700', verticalAlign: 'middle',
+  },
+  partner: { fontSize: 'var(--text-base)', color: 'var(--color-text-secondary)' },
+  safety: { display: 'flex', gap: '16px', marginTop: '8px' },
   name: {
     fontSize: 'var(--text-base)',
     fontWeight: '600',
@@ -106,7 +115,10 @@ const styles = {
   },
 }
 
-export default function Matches({ refreshKey = 0, onCompare }) {
+export default function Matches({ refreshKey = 0, onCompare, onSeen, onBlocked }) {
+  const [dialog, setDialog] = useState(null) // { type: 'report' | 'block', target }
+  const onSeenRef = useRef(onSeen)
+  useEffect(() => { onSeenRef.current = onSeen })
   const [matches, setMatches] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -120,7 +132,13 @@ export default function Matches({ refreshKey = 0, onCompare }) {
 
       try {
         const result = await getMatches()
-        if (active) setMatches(result || [])
+        if (!active) return
+        setMatches(result || [])
+
+        // Die „Neu“-Markierung bleibt auf dieser Seite stehen, der Zähler in der Navigation verschwindet
+        if (result?.some((match) => match.isNew)) {
+          markMatchesSeen().then(() => onSeenRef.current?.()).catch(() => {})
+        }
       } catch (err) {
         if (active) setError(err.message)
       } finally {
@@ -157,17 +175,22 @@ export default function Matches({ refreshKey = 0, onCompare }) {
       )}
 
       {!loading && !error && matches.map((match) => (
-        <div key={`${match.userId}-${match.jobType}`} style={styles.card}>
+        <article key={`${match.userId}-${match.jobId}`} style={{ ...styles.card, ...(match.isNew ? styles.cardNew : {}) }}
+          aria-label={`${match.jobTitle}, ${match.name}`}>
           <div style={styles.row}>
             <div style={styles.logo}>
               <Icon name="handshake" size={22} />
             </div>
 
             <div style={styles.info}>
-              <div style={styles.name}>{match.name}</div>
+              <h2 style={styles.name}>
+                {match.jobTitle}
+                {match.isNew && <span style={styles.newBadge}>Neu</span>}
+              </h2>
+              <div style={styles.partner}>{match.name}</div>
               <div style={styles.meta}>
                 <Icon name="location_on" size={14} />
-                {match.title} · {match.location || 'Standort nicht angegeben'}
+                {[match.title !== match.jobTitle && match.title, match.location || 'Standort nicht angegeben'].filter(Boolean).join(' · ')}
               </div>
             </div>
 
@@ -201,8 +224,26 @@ export default function Matches({ refreshKey = 0, onCompare }) {
               </>
             )}
           </div>
-        </div>
+
+          <div style={styles.safety}>
+            <button type="button" style={{ ...buttons.link, textDecoration: 'none' }} aria-label={`${match.name} melden`} onClick={() => setDialog({ type: 'report', target: match })}>
+              <Icon name="flag" size={18} />
+              Melden
+            </button>
+            <button type="button" style={{ ...buttons.link, textDecoration: 'none' }} aria-label={`${match.name} blockieren`} onClick={() => setDialog({ type: 'block', target: match })}>
+              <Icon name="block" size={18} />
+              Blockieren
+            </button>
+          </div>
+        </article>
       ))}
+
+      {dialog?.type === 'report' && (
+        <ReportDialog target={dialog.target} onClose={() => setDialog(null)} onDone={(blocked) => blocked && onBlocked?.()} />
+      )}
+      {dialog?.type === 'block' && (
+        <BlockDialog target={dialog.target} onClose={() => setDialog(null)} onDone={onBlocked} />
+      )}
     </div>
   )
 }

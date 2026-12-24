@@ -12,10 +12,9 @@ public class MatchingServiceTests
     private static QuestionnaireResponse Response(Dictionary<string, object?> answers) =>
         new() { AnswersJson = JsonSerializer.Serialize(answers), JobType = QuestionnaireCatalog.JuniorDeveloper };
 
-    private static readonly Profile AnyProfile = new() { UserId = "x", Name = "Test", Data = "{}" };
 
     private MatchResult Match(Dictionary<string, object?> applicant, Dictionary<string, object?> company) =>
-        _service.Calculate(AnyProfile, Response(applicant), AnyProfile, Response(company));
+        _service.Calculate(Response(applicant), Response(company));
 
     [Fact]
     public void Gut_passende_Pflichtantworten_ergeben_hohen_Score()
@@ -166,9 +165,8 @@ public class MatchingComparisonTests
     {
         var applicant = Response(Answers.Merge(Answers.ApplicantRequired(), Answers.ApplicantOptional()));
         var company = Response(Answers.Merge(Answers.CompanyRequired(), Answers.CompanyOptional()));
-        var profile = new Profile { UserId = "x", Name = "T", Data = "{}" };
 
-        Assert.Equal(_service.Calculate(profile, applicant, profile, company).Score, _service.Compare(applicant, company).Score);
+        Assert.Equal(_service.Calculate(applicant, company).Score, _service.Compare(applicant, company).Score);
     }
 
     [Fact]
