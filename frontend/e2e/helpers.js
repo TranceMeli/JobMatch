@@ -12,6 +12,12 @@ export async function shot(page, name, options = {}) {
 
 /** Prüft die aktuelle Ansicht mit axe gegen WCAG 2.2 AA. Jeder Verstoß lässt den Test scheitern. */
 export async function expectAccessible(page, name) {
+  // Erst messen, wenn Überblendungen fertig sind: Zwischenfarben ergeben sonst zufällige Kontrastfehler
+  await page.evaluate(async () => {
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    const finite = document.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime !== Infinity)
+    await Promise.allSettled(finite.map((a) => a.finished))
+  })
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze()
