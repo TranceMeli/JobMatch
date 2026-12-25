@@ -13,7 +13,7 @@
 | Frontend – API-Client (`api.js`) | Vitest, axios gemockt | 16 | ✅ alle bestanden | < 1 s |
 | End-to-End (echter Browser) | Playwright + Microsoft Edge | 19 | ✅ alle bestanden | ≈ 40 s |
 | Barrierefreiheit (WCAG 2.2 AA) | axe-core in Playwright | 3 | ✅ 0 Verstöße auf 25 Ansichten | ≈ 20 s |
-| Ladezeit (Core Web Vitals) | Playwright, gedrosselt | 1 | ✅ LCP 1,92 s, CLS 0 | ≈ 15 s |
+| Ladezeit (Core Web Vitals) | Playwright, gedrosselt | 1 | ✅ LCP 2,27 s, CLS 0 | ≈ 15 s |
 | **Gesamt** | | **304** | **✅ 304 / 304** | |
 | Statische Prüfung | ESLint (`npm run lint`) | – | ✅ 0 Fehler, 0 Warnungen | ≈ 3 s |
 | Secret-Scan | `scripts/secret-scan.mjs` | – | ✅ 0 Funde in Dateien, Git-Historie und Build | ≈ 4 s |

@@ -36,9 +36,10 @@ export default defineConfig({
     // 3. Handyansicht (läuft nach dem Desktop-Ablauf, der Swipe-Daten erzeugt)
     { name: 'mobile', dependencies: ['desktop'], testMatch: /mobile\.spec\.js/, use: { ...browser, viewport: { width: 375, height: 812 }, hasTouch: true } },
     // 4. Neue Konten: Registrierung, Unternehmen mit Stelle und reine Tastaturbedienung (nach dem Desktop-Ablauf, der genau einen Kandidaten erwartet)
-    { name: 'flows', dependencies: ['desktop'], testMatch: /(registration|company|keyboard|motion)\.spec\.js/, use: { ...browser, viewport: { width: 1440, height: 900 } } },
-    // 5. Barrierefreiheit und Ladezeit: allein am Schluss, damit parallele Tests die Messung nicht verfälschen
-    { name: 'quality', dependencies: ['desktop', 'mobile', 'flows'], testMatch: /quality\.spec\.js/, use: { ...browser, viewport: { width: 1440, height: 900 } } },
+    { name: 'flows', dependencies: ['desktop'], testMatch: /(registration|company|keyboard)\.spec\.js/, use: { ...browser, viewport: { width: 1440, height: 900 } } },
+    // 5. Animation und Ladezeit messen Zeiten und laufen deshalb nacheinander am Schluss, ohne parallele Tests
+    { name: 'motion', dependencies: ['mobile', 'flows'], testMatch: /motion\.spec\.js/, use: { ...browser, viewport: { width: 1440, height: 900 } } },
+    { name: 'quality', dependencies: ['motion'], testMatch: /quality\.spec\.js/, use: { ...browser, viewport: { width: 1440, height: 900 } } },
   ],
   webServer: [
     {

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import LogoMark from '../components/LogoMark'
 import { register, login } from '../api'
 import { useBreakpoint, widthFor } from '../hooks/useBreakpoint'
 import Icon from '../components/Icon'
@@ -125,6 +126,7 @@ export default function AuthForm({ onAuthenticated, onUnconfirmed, onForgotPassw
 
   return (
     <div style={styles.screen}>
+      <div style={{ color: 'var(--color-success)', lineHeight: 0 }}><LogoMark size={64} /></div>
       <h1 style={styles.title}>Job<span style={{ color: 'var(--color-success)' }}>Match</span></h1>
 
       <div style={styles.tabs}>

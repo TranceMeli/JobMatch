@@ -98,6 +98,10 @@ test('Unternehmen: Match erscheint im Kartenbereich, Kontakt wird freigeschaltet
     expect(size.overflow, `Überlauf der Navigation bei ${width}px`).toBeLessThanOrEqual(0)
   }
 
+  // Neben Logo, vier Bereichen und Zähler ist der Firmenname noch ganz zu lesen
+  const cut = await page.locator('header').getByText('TechBau GmbH').evaluate((el) => el.scrollWidth - el.clientWidth)
+  expect(cut, 'Abgeschnittener Firmenname bei 1440px').toBeLessThanOrEqual(0)
+
   await page.getByRole('button', { name: 'Kontakt ansehen' }).click()
   await expect(page.getByRole('heading', { name: 'Deine Matches' })).toBeVisible()
   await expect(page.getByText('user@jobmatch.com')).toBeVisible()

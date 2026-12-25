@@ -1,3 +1,5 @@
+<img src="frontend/src/assets/logo/jobmatch-icon.svg" alt="JobMatch logo: two people as matching puzzle pieces" width="96" />
+
 # JobMatch
 
 JobMatch is a two-sided job matching platform that connects job seekers and companies based on their profiles, skills, preferences, and requirements.

@@ -125,12 +125,6 @@ body {
   #root { max-width: 880px; }
 }
 
-/* Unternehmen haben vier Bereiche: Symbole erst zeigen, wenn neben ihnen auch der Name Platz hat */
-.nav-icon { display: contents; }
-@media (max-width: 1439px) {
-  .nav-icon-wide { display: none; }
-}
-
 button {
   font-family: inherit;
   cursor: pointer;

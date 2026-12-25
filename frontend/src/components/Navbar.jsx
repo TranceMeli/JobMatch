@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import Icon from './Icon'
+import LogoMark from './LogoMark'
 import { useBreakpoint } from '../hooks/useBreakpoint'
 
 const styles = {
@@ -15,6 +16,9 @@ const styles = {
     zIndex: 10,
   },
   logo: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '8px',
     fontSize: 'var(--text-xl)',
     fontWeight: '600',
     color: '#fff',
@@ -256,7 +260,8 @@ export default function Navbar({
 
   const logo = (
     <div style={styles.logo}>
-      Job<span style={styles.logoAccent}>Match</span>
+      {!tight && <LogoMark size={30} />}
+      <span>Job<span style={styles.logoAccent}>Match</span></span>
     </div>
   )
 
@@ -308,7 +313,8 @@ export default function Navbar({
             onMouseEnter={(e) => !item.active && (e.currentTarget.style.background = 'rgba(149, 204, 221, 0.18)')}
             onMouseLeave={(e) => !item.active && (e.currentTarget.style.background = 'transparent')}
           >
-            <span className={isCompany ? 'nav-icon nav-icon-wide' : 'nav-icon'}><Icon name={item.icon} size={20} /></span>
+            {/* Unternehmen haben vier Bereiche: ohne Symbole bleibt Platz für Logo und Firmenname */}
+            {!isCompany && <Icon name={item.icon} size={20} />}
             {item.label}
             {item.count > 0 && (
               <span style={styles.count}>{item.count}{isCompany ? <span className="sr-only"> neu</span> : ' neu'}</span>
