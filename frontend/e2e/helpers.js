@@ -7,6 +7,8 @@ import { SCREENSHOT_DIR } from './env.js'
 export async function shot(page, name, options = {}) {
   await page.evaluate(() => document.fonts.ready)
   await page.mouse.move(0, 0)
+  // Ganze Seite: nach oben scrollen, sonst klebt die mitlaufende Navigation mitten im Bild
+  if (options.fullPage) await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
   await page.screenshot({ path: path.join(SCREENSHOT_DIR, `${name}.png`), ...options })
 }
 
