@@ -5,7 +5,7 @@ using O = RefreshTokens.Api.Services.QuestionnaireCatalog.Options;
 namespace RefreshTokens.Api.Services;
 
 /// <summary>
-/// Berechnet den Match-Score: 85 % aus den Auswahlfragen (gewichtete Kriterien),
+/// Berechnet den Match-Score: 85 % aus Auswahlfragen und Eckdaten (gewichtete Kriterien),
 /// 15 % aus gemeinsamen Themen in den Freitexten. Kriterien, die eine Seite nicht
 /// beantwortet hat, werden übersprungen und die übrigen Gewichte neu verteilt.
 /// </summary>
@@ -13,17 +13,21 @@ public sealed class MatchingService
 {
     public const int ChoiceShare = 85;
     public const int PersonalShare = 15;
+    public const string FactsCategory = "Eckdaten";
+
+    /// <summary>Ab diesem Wert gilt ein Kriterium als „passt“.</summary>
+    private const double MatchThreshold = 0.75;
 
     private static readonly string[] PersonalApplicantKeys = ["motivation", "problemSolving", "expectations", "lastProject", "aboutYou"];
     private static readonly string[] PersonalCompanyKeys = ["juniorReason", "support", "expectations", "firstWeeks", "culture"];
 
-    public MatchResult Calculate(QuestionnaireResponse applicantResponse, QuestionnaireResponse companyResponse)
+    public MatchResult Calculate(QuestionnaireResponse applicantResponse, QuestionnaireResponse companyResponse, MatchFacts? facts = null)
     {
         var variant = JobTypeVariants.Find(applicantResponse.JobType);
         var a = Parse(applicantResponse.AnswersJson);
         var c = Parse(companyResponse.AnswersJson);
 
-        var criteria = BuildCriteria(a, c);
+        var criteria = BuildCriteria(a, c, facts);
 
         var answered = criteria.Where(x => x.Value is not null).ToList();
         var choiceValue = answered.Count == 0
@@ -47,10 +51,10 @@ public sealed class MatchingService
             : null;
 
         var reasons = answered
-            .Where(x => x.Value >= 0.75)
+            .Where(x => x.Value >= MatchThreshold)
             .OrderByDescending(x => x.Value * x.Weight)
             .Take(personalReason is null ? 3 : 2)
-            .Select(x => variant is not null && variant.Topics.TryGetValue(x.Label, out var topic) ? topic.Reason : ReasonText(x.Label))
+            .Select(x => variant is not null && variant.Topics.TryGetValue(x.Label, out var topic) ? topic.Reason : ReasonText(x.Label, facts))
             .ToList();
 
         if (personalReason is not null) reasons.Add(personalReason);
@@ -60,22 +64,29 @@ public sealed class MatchingService
             reasons.Add("Noch wenig Übereinstimmung bei den gemeinsamen Kriterien");
         }
 
-        return new MatchResult(score, reasons);
+        // Ein Muss gilt als nicht erfüllt, sobald das Kriterium nicht als „passt“ zählt; offene Antworten bleiben außen vor
+        var conflicts = answered
+            .Where(x => x.Value < MatchThreshold && (x.ApplicantMust || x.CompanyMust))
+            .Select(x => new MustConflict(TopicLabel(variant, x.Label), x.ApplicantKey, x.ApplicantMust, x.CompanyMust, x.ApplicantAnswer, x.CompanyAnswer))
+            .ToList();
+
+        return new MatchResult(score, reasons, answered.Count, criteria.Count, conflicts);
     }
 
-    private static List<Criterion> BuildCriteria(Dictionary<string, JsonElement> a, Dictionary<string, JsonElement> c)
+    private static List<Criterion> BuildCriteria(Dictionary<string, JsonElement> a, Dictionary<string, JsonElement> c, MatchFacts? facts)
     {
         // Relative Gewichte; null-Werte (unbeantwortet) zählen nicht mit
-        return
+        Criterion[] fromAnswers =
         [
-            new("Technologien", 17, Jaccard(a, c, "technologies"), QuestionnaireCatalog.Categories.Tech, "technologies", "technologies"),
-            new("Entwicklungsbereiche", 13, Jaccard(a, c, "developmentFocus"), QuestionnaireCatalog.Categories.Tech, "developmentFocus", "developmentFocus"),
+            new("Technologien", 17, Coverage(a, c, "technologies"), QuestionnaireCatalog.Categories.Tech, "technologies", "technologies"),
+            new("Startniveau", 6, ApplicantAtLeast(a, c, "skillLevel", O.SkillLevels), QuestionnaireCatalog.Categories.Tech, "skillLevel", "skillLevel"),
+            new("Entwicklungsbereiche", 13, Coverage(a, c, "developmentFocus"), QuestionnaireCatalog.Categories.Tech, "developmentFocus", "developmentFocus"),
             new("Werkzeuge", 4, Coverage(a, c, "tools"), QuestionnaireCatalog.Categories.Tech, "tools", "tools"),
             new("Arbeitsweisen", 3, Coverage(a, c, "methods"), QuestionnaireCatalog.Categories.Tech, "methods", "methods"),
             new("Code-Qualität", 3, ScaleCloseness(a, c, "codeQuality"), QuestionnaireCatalog.Categories.Tech, "codeQuality", "codeQuality"),
             new("Features und Wartung", 3, ScaleCloseness(a, c, "featureVsMaintenance"), QuestionnaireCatalog.Categories.Tech, "featureVsMaintenance", "featureVsMaintenance"),
             new("KI-Tools", 2, AiTools(a, c), QuestionnaireCatalog.Categories.Tech, "aiTools", "aiTools"),
-            new("Teamarbeit", 8, Exact(a, c, "teamStyle"), QuestionnaireCatalog.Categories.Collaboration, "teamStyle", "teamStyle"),
+            new("Teamarbeit", 8, TeamStyle(a, c), QuestionnaireCatalog.Categories.Collaboration, "teamStyle", "teamStyle"),
             new("Eigenverantwortung", 8, ScaleCloseness(a, c, "autonomy"), QuestionnaireCatalog.Categories.Collaboration, "autonomy", "autonomy"),
             new("Sprachen", 5, Coverage(a, c, "workLanguages"), QuestionnaireCatalog.Categories.Collaboration, "workLanguages", "workLanguages"),
             new("Feedback", 4, CompanyAtMost(a, c, "feedbackFrequency", O.FeedbackFrequency), QuestionnaireCatalog.Categories.Collaboration, "feedbackFrequency", "feedbackFrequency"),
@@ -83,42 +94,77 @@ public sealed class MatchingService
             new("Kommunikation", 3, ScaleCloseness(a, c, "communicationStyle"), QuestionnaireCatalog.Categories.Collaboration, "communicationStyle", "communicationStyle"),
             new("Meetings", 2, CompanyAtMost(a, c, "meetings", O.Meetings), QuestionnaireCatalog.Categories.Collaboration, "meetings", "meetings"),
             new("Teamgröße", 2, OrdinalCloseness(a, c, "teamSize", O.TeamSizes), QuestionnaireCatalog.Categories.Collaboration, "teamSize", "teamSize"),
+            new("Fehlerkultur", 4, CompanyAtLeastScale(a, c, "errorCulture"), QuestionnaireCatalog.Categories.Collaboration, "errorCulture", "errorCulture"),
+            new("Klare Aufgaben", 3, CompanyAtLeastScale(a, c, "taskClarity"), QuestionnaireCatalog.Categories.Collaboration, "taskClarity", "taskClarity"),
+            new("Kundenkontakt", 3, ScaleCloseness(a, c, "customerContact"), QuestionnaireCatalog.Categories.Collaboration, "customerContact", "customerContact"),
             new("Einarbeitung", 8, ScaleCloseness(a, c, "onboarding"), QuestionnaireCatalog.Categories.Learning, "onboarding", "onboarding"),
             new("Buddy", 3, ImportanceVsYesNo(a, c, "buddy"), QuestionnaireCatalog.Categories.Learning, "buddy", "buddy"),
             new("Lernstil", 3, Overlap(a, c, "learningStyle"), QuestionnaireCatalog.Categories.Learning, "learningStyle", "learningStyle"),
             new("Weiterbildungsbudget", 3, ImportanceVsYesNo(a, c, "learningBudget"), QuestionnaireCatalog.Categories.Learning, "learningBudget", "learningBudget"),
-            new("Entwicklungsmöglichkeiten", 9, Jaccard(a, c, "careerDirection", "careerSupport"), QuestionnaireCatalog.Categories.Learning, "careerDirection", "careerSupport"),
+            new("Entwicklungsmöglichkeiten", 9, WishesMet(a, c, "careerDirection", "careerSupport"), QuestionnaireCatalog.Categories.Learning, "careerDirection", "careerSupport"),
             new("Arbeitsmodell", 13, WorkModel(a, c), QuestionnaireCatalog.Categories.Conditions, "workModel", "workModel"),
+            new("Vertragsart", 8, OfferContains(a, c, "contractType"), QuestionnaireCatalog.Categories.Conditions, "contractType", "contractType"),
+            new("Flexible Arbeitszeiten", 4, OrdinalCloseness(a, c, "flexibility", O.Flexibility), QuestionnaireCatalog.Categories.Conditions, "flexibility", "flexibility"),
+            new("Dienstreisen", 4, CompanyAtMost(a, c, "travel", O.Travel), QuestionnaireCatalog.Categories.Conditions, "travel", "travel"),
+            new("Gehaltsentwicklung", 2, ImportanceVsYesNo(a, c, "salaryGrowth"), QuestionnaireCatalog.Categories.Conditions, "salaryGrowth", "salaryGrowth"),
             new("Bürotage", 6, CompanyAtMost(a, c, "officeDays", O.OfficeDays), QuestionnaireCatalog.Categories.Conditions, "officeDays", "officeDays"),
             new("Wochenstunden", 6, OrdinalCloseness(a, c, "hoursPerWeek", O.Hours), QuestionnaireCatalog.Categories.Conditions, "hoursPerWeek", "hoursPerWeek"),
             new("Startzeitpunkt", 4, OrdinalCloseness(a, c, "startDate", O.StartDates), QuestionnaireCatalog.Categories.Conditions, "startDate", "startDate"),
             new("Planbare Arbeitszeiten", 4, ImportanceVsLevel(a, c, "overtime", O.Overtime), QuestionnaireCatalog.Categories.Conditions, "overtime", "overtime"),
             new("Deutschniveau", 5, ApplicantAtLeast(a, c, "germanLevel", O.GermanLevels), QuestionnaireCatalog.Categories.Conditions, "germanLevel", "germanLevel"),
-            new("Arbeitgeberangebot", 9, Jaccard(a, c, "priorities", "offers"), QuestionnaireCatalog.Categories.Values, "priorities", "offers"),
+            new("Arbeitgeberangebot", 9, WishesMet(a, c, "priorities", "offers"), QuestionnaireCatalog.Categories.Values, "priorities", "offers"),
             new("Hierarchien", 3, ImportanceVsLevel(a, c, "hierarchy", O.Hierarchy), QuestionnaireCatalog.Categories.Values, "hierarchy", "hierarchy"),
             new("Branche", 3, ContainsSingle(a, c, "industries"), QuestionnaireCatalog.Categories.Values, "industries", "industries"),
             new("Gesellschaftlicher Nutzen", 2, CompanyAtLeastScale(a, c, "socialImpact"), QuestionnaireCatalog.Categories.Values, "socialImpact", "socialImpact"),
             new("Auswahlprozess", 2, Coverage(a, c, "interviewFormat", applicantIsReference: false), QuestionnaireCatalog.Categories.Hiring, "interviewFormat", "interviewFormat"),
             new("Prozessdauer", 2, CompanyAtMost(a, c, "processDuration", O.ProcessDuration), QuestionnaireCatalog.Categories.Hiring, "processDuration", "processDuration"),
         ];
+
+        var applicantMusts = GetStrings(a, QuestionnaireCatalog.MustHavesKey);
+        var companyMusts = GetStrings(c, QuestionnaireCatalog.MustHavesKey);
+        var answers = fromAnswers.Select(x => x with
+        {
+            ApplicantAnswer = FormatAnswer(a, x.ApplicantKey),
+            CompanyAnswer = FormatAnswer(c, x.CompanyKey),
+            ApplicantMust = applicantMusts.Contains(x.ApplicantKey),
+            CompanyMust = companyMusts.Contains(x.CompanyKey),
+        });
+
+        return [.. BuildFactCriteria(facts), .. answers];
     }
 
+    /// <summary>Eckdaten aus Profil und Stelle. Ohne sie (reiner Fragebogen-Vergleich) entfällt der Abschnitt.</summary>
+    private static Criterion[] BuildFactCriteria(MatchFacts? f) => f is null ? [] :
+    [
+        new("Gehalt", 12, f.Salary, FactsCategory, "", "") { ApplicantAnswer = f.SalaryWishText, CompanyAnswer = f.SalaryOfferText },
+        new("Ort", 6, f.Location, FactsCategory, "", "") { ApplicantAnswer = NullIfEmpty(f.ApplicantLocation), CompanyAnswer = f.JobLocationText },
+        new("Skills", 8, f.Skills, FactsCategory, "", "") { ApplicantAnswer = NullIfEmpty(string.Join(", ", f.ApplicantSkills)), CompanyAnswer = NullIfEmpty(string.Join(", ", f.Job.Skills)) },
+        new("Erfahrung", 6, f.Experience, FactsCategory, "", "") { ApplicantAnswer = NullIfEmpty(f.ApplicantExperience), CompanyAnswer = f.Job.ExperienceLevel },
+    ];
+
+    private static string? NullIfEmpty(string text) => text.Length == 0 ? null : text;
+
+    private static string TopicLabel(JobTypeVariant? variant, string label) =>
+        variant is not null && variant.Topics.TryGetValue(label, out var topic) ? topic.Label : label;
+
     /// <summary>Zeigt Frage für Frage, wie die Antworten beider Seiten zusammenpassen.</summary>
-    public MatchComparison Compare(QuestionnaireResponse applicantResponse, QuestionnaireResponse companyResponse)
+    public MatchComparison Compare(QuestionnaireResponse applicantResponse, QuestionnaireResponse companyResponse, MatchFacts? facts = null)
     {
         var a = Parse(applicantResponse.AnswersJson);
         var c = Parse(companyResponse.AnswersJson);
-        var score = Calculate(applicantResponse, companyResponse).Score;
+        var score = Calculate(applicantResponse, companyResponse, facts).Score;
         var variant = JobTypeVariants.Find(applicantResponse.JobType);
 
-        var items = BuildCriteria(a, c)
+        var items = BuildCriteria(a, c, facts)
             .Select(x => new ComparisonItem(
                 x.Category,
-                variant is not null && variant.Topics.TryGetValue(x.Label, out var topic) ? topic.Label : x.Label,
-                FormatAnswer(a, x.ApplicantKey),
-                FormatAnswer(c, x.CompanyKey),
-                x.Value switch { null => "open", >= 0.75 => "match", >= 0.4 => "partial", _ => "mismatch" },
-                x.Weight))
+                TopicLabel(variant, x.Label),
+                x.ApplicantAnswer,
+                x.CompanyAnswer,
+                x.Value switch { null => "open", >= MatchThreshold => "match", >= 0.4 => "partial", _ => "mismatch" },
+                x.Weight,
+                x.ApplicantMust,
+                x.CompanyMust))
             .ToList();
 
         var applicantThemes = TextThemes.Detect(PersonalApplicantKeys.Select(k => GetString(a, k)));
@@ -150,8 +196,20 @@ public sealed class MatchingService
         };
     }
 
-    private static string ReasonText(string label) => label switch
+    private static string ReasonText(string label, MatchFacts? facts) => label switch
     {
+        "Gehalt" => "Das Gehalt passt zusammen",
+        "Ort" => $"Der Standort {facts?.Job.Location} passt",
+        "Skills" => "Die gesuchten Skills sind vorhanden",
+        "Erfahrung" => "Das Erfahrungslevel passt",
+        "Startniveau" => "Das Können passt zum geforderten Startniveau",
+        "Fehlerkultur" => "Mit Fehlern wird so offen umgegangen wie gewünscht",
+        "Klare Aufgaben" => "Aufgaben sind so klar beschrieben wie gewünscht",
+        "Kundenkontakt" => "Der Umfang an Kundenkontakt passt",
+        "Vertragsart" => "Die gewünschte Vertragsart wird angeboten",
+        "Flexible Arbeitszeiten" => "Die Arbeitszeiten sind so flexibel wie gewünscht",
+        "Dienstreisen" => "Die Häufigkeit der Dienstreisen passt",
+        "Gehaltsentwicklung" => "Es gibt feste Gehaltsstufen",
         "Technologien" => "Sehr gute Übereinstimmung beim gewünschten bzw. eingesetzten Tech-Stack",
         "Entwicklungsbereiche" => "Die fachlichen Schwerpunkte passen sehr gut zusammen",
         "Arbeitsmodell" => "Das gewünschte und angebotene Arbeitsmodell passt zusammen",
@@ -202,13 +260,14 @@ public sealed class MatchingService
 
     // ---- Kriterien: null = mindestens eine Seite hat nicht geantwortet ----
 
-    private static double? Jaccard(Dictionary<string, JsonElement> left, Dictionary<string, JsonElement> right, string leftKey, string? rightKey = null)
+    /// <summary>Anteil der Wünsche, die das Unternehmen erfüllt. Zusätzliche Angebote schaden nicht.</summary>
+    private static double? WishesMet(Dictionary<string, JsonElement> applicant, Dictionary<string, JsonElement> company, string wishKey, string offerKey)
     {
-        var a = GetStrings(left, leftKey);
-        var b = GetStrings(right, rightKey ?? leftKey);
-        if (a.Count == 0 || b.Count == 0) return null;
+        var wishes = GetStrings(applicant, wishKey);
+        var offers = GetStrings(company, offerKey);
+        if (wishes.Count == 0 || offers.Count == 0) return null;
 
-        return (double)a.Intersect(b, StringComparer.OrdinalIgnoreCase).Count() / a.Union(b, StringComparer.OrdinalIgnoreCase).Count();
+        return (double)wishes.Count(offers.Contains) / wishes.Count;
     }
 
     /// <summary>Anteil der Auswahl der Referenzseite, der auch auf der anderen Seite vorkommt (Standard: Unternehmensseite ist Referenz).</summary>
@@ -233,22 +292,36 @@ public sealed class MatchingService
         return (double)a.Count(b.Contains) / Math.Min(a.Count, b.Count);
     }
 
+    /// <summary>Hybrid liegt zwischen Remote und Vor Ort und zählt deshalb halb.</summary>
     private static double? WorkModel(Dictionary<string, JsonElement> applicant, Dictionary<string, JsonElement> company)
     {
         var preferred = GetString(applicant, "workModel");
         var offered = GetStrings(company, "workModel");
-        if (string.IsNullOrWhiteSpace(preferred) || offered.Count == 0) return null;
+        if (preferred.Length == 0 || offered.Count == 0) return null;
 
-        return offered.Contains(preferred) ? 1 : 0;
+        if (offered.Contains(preferred)) return 1;
+        return preferred == "Hybrid" || offered.Contains("Hybrid") ? 0.5 : 0;
     }
 
-    private static double? Exact(Dictionary<string, JsonElement> left, Dictionary<string, JsonElement> right, string key)
+    /// <summary>„Mischung aus beidem“ passt zu beiden anderen Arbeitsweisen zumindest teilweise.</summary>
+    private static double? TeamStyle(Dictionary<string, JsonElement> applicant, Dictionary<string, JsonElement> company)
     {
-        var a = GetString(left, key);
-        var b = GetString(right, key);
-        if (string.IsNullOrWhiteSpace(a) || string.IsNullOrWhiteSpace(b)) return null;
+        const string mixed = "Mischung aus beidem";
+        var wish = GetString(applicant, "teamStyle");
+        var actual = GetString(company, "teamStyle");
+        if (wish.Length == 0 || actual.Length == 0) return null;
 
-        return string.Equals(a, b, StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+        if (wish == actual) return 1;
+        return wish == mixed || actual == mixed ? 0.6 : 0;
+    }
+
+    private static double? OfferContains(Dictionary<string, JsonElement> applicant, Dictionary<string, JsonElement> company, string key)
+    {
+        var wish = GetString(applicant, key);
+        var offers = GetStrings(company, key);
+        if (wish.Length == 0 || offers.Count == 0) return null;
+
+        return offers.Contains(wish) ? 1 : 0;
     }
 
     private static double? ScaleCloseness(Dictionary<string, JsonElement> left, Dictionary<string, JsonElement> right, string key)
@@ -374,9 +447,19 @@ public sealed class MatchingService
     }
 }
 
-public sealed record MatchResult(int Score, IReadOnlyList<string> Reasons);
+/// <param name="Compared">Kriterien, zu denen es Angaben beider Seiten gibt</param>
+public sealed record MatchResult(int Score, IReadOnlyList<string> Reasons, int Compared, int Total, IReadOnlyList<MustConflict> Conflicts);
 
-public sealed record Criterion(string Label, int Weight, double? Value, string Category, string ApplicantKey, string CompanyKey);
+public sealed record MustConflict(
+    string Topic, string Key, bool ApplicantMust, bool CompanyMust, string? ApplicantAnswer, string? CompanyAnswer);
+
+public sealed record Criterion(string Label, int Weight, double? Value, string Category, string ApplicantKey, string CompanyKey)
+{
+    public string? ApplicantAnswer { get; init; }
+    public string? CompanyAnswer { get; init; }
+    public bool ApplicantMust { get; init; }
+    public bool CompanyMust { get; init; }
+}
 
 public sealed record ComparisonItem(
     string Category,
@@ -384,7 +467,9 @@ public sealed record ComparisonItem(
     string? ApplicantAnswer,
     string? CompanyAnswer,
     string Status,
-    int Weight);
+    int Weight,
+    bool ApplicantMust,
+    bool CompanyMust);
 
 public sealed record MatchComparison(
     int Score,

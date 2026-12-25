@@ -6,6 +6,10 @@ public static class QuestionnaireCatalog
 {
     public const string JuniorDeveloper = "Junior Developer";
 
+    /// <summary>Unter diesem Schlüssel stehen in den Antworten die Fragen, deren Antwort als „Muss“ markiert ist.</summary>
+    public const string MustHavesKey = "mustHaves";
+    public const int MaxMustHaves = 3;
+
     private static readonly IReadOnlyList<JobTypeDto> JobTypes =
     [
         new(JuniorDeveloper, "Programmieren, Web, Datenbanken"),
@@ -52,6 +56,10 @@ public static class QuestionnaireCatalog
         public static readonly string[] Industries = ["Software / IT", "Gesundheit", "Umwelt und Energie", "Finanzen", "Bildung", "Handel", "Öffentlicher Sektor", "Medien"];
         public static readonly string[] GermanLevels = ["A1", "A2", "B1", "B2", "C1", "C2 / Muttersprache"];
         public static readonly string[] InterviewFormats = ["Gespräch", "Probetag", "Coding-Aufgabe", "Technisches Interview"];
+        public static readonly string[] SkillLevels = ["Erste Schritte", "Grundlagen", "Eigene Projekte", "Berufserfahrung"];
+        public static readonly string[] ContractTypes = ["Unbefristet", "Befristet", "Praktikum"];
+        public static readonly string[] Flexibility = ["Feste Zeiten", "Gleitzeit mit Kernzeit", "Frei einteilbar"];
+        public static readonly string[] Travel = ["Nie", "Selten", "Monatlich", "Wöchentlich"];
         public static readonly string[] ProcessDuration = ["Innerhalb einer Woche", "1–2 Wochen", "2–4 Wochen", "Länger als 4 Wochen"];
     }
 
@@ -63,6 +71,7 @@ public static class QuestionnaireCatalog
     [
         // Technik
         Q("technologies", "Mit welchen Technologien möchtest du gerne arbeiten?", "multi", Options.Technologies, true, Categories.Tech),
+        Q("skillLevel", "Wie sicher bist du in deinen Technologien?", "single", Options.SkillLevels, false, Categories.Tech),
         Q("developmentFocus", "Welche Bereiche der Entwicklung interessieren dich besonders?", "multi", Options.DevelopmentFocus, true, Categories.Tech),
         Q("tools", "Mit welchen Werkzeugen hast du schon gearbeitet?", "multi", Options.Tools, false, Categories.Tech),
         Q("methods", "Welche Arbeitsweisen kennst du schon?", "multi", Options.Methods, false, Categories.Tech),
@@ -79,6 +88,9 @@ public static class QuestionnaireCatalog
         Q("communicationStyle", "Wie kommunizierst du am liebsten?", "scale", [], false, Categories.Collaboration, "synchron (Calls)", "asynchron (Chat, Tickets)"),
         Q("meetings", "Wie viel Zeit in Meetings pro Tag ist für dich angenehm?", "single", Options.Meetings, false, Categories.Collaboration),
         Q("teamSize", "In welcher Teamgröße fühlst du dich wohl?", "single", Options.TeamSizes, false, Categories.Collaboration),
+        Q("errorCulture", "Wie wichtig ist dir ein offener Umgang mit Fehlern?", "scale", [], false, Categories.Collaboration, "unwichtig", "sehr wichtig"),
+        Q("taskClarity", "Wie wichtig sind dir klar beschriebene Aufgaben?", "scale", [], false, Categories.Collaboration, "unwichtig", "sehr wichtig"),
+        Q("customerContact", "Wie viel Kontakt zu Kunden oder Nutzern möchtest du?", "scale", [], false, Categories.Collaboration, "keinen", "sehr viel"),
 
         // Lernen und Entwicklung
         Q("onboarding", "Wie wichtig ist dir eine strukturierte Einarbeitung?", "scale", [], true, Categories.Learning, "unwichtig", "sehr wichtig"),
@@ -89,6 +101,10 @@ public static class QuestionnaireCatalog
 
         // Rahmenbedingungen
         Q("workModel", "In welchem Arbeitsmodell möchtest du arbeiten?", "single", Options.WorkModels, true, Categories.Conditions),
+        Q("contractType", "Welche Vertragsart suchst du?", "single", Options.ContractTypes, false, Categories.Conditions),
+        Q("flexibility", "Wie flexibel sollen deine Arbeitszeiten sein?", "single", Options.Flexibility, false, Categories.Conditions),
+        Q("travel", "Wie oft würdest du höchstens dienstlich reisen?", "single", Options.Travel, false, Categories.Conditions),
+        Q("salaryGrowth", "Wie wichtig ist dir eine transparente Gehaltsentwicklung?", "scale", [], false, Categories.Conditions, "unwichtig", "sehr wichtig"),
         Q("officeDays", "Wie viele Bürotage pro Woche passen für dich höchstens?", "single", Options.OfficeDays, false, Categories.Conditions),
         Q("hoursPerWeek", "Wie viele Stunden pro Woche möchtest du arbeiten?", "single", Options.Hours, false, Categories.Conditions),
         Q("startDate", "Ab wann kannst du starten?", "single", Options.StartDates, false, Categories.Conditions),
@@ -117,6 +133,7 @@ public static class QuestionnaireCatalog
     [
         // Technik
         Q("technologies", "Welche Technologien werden in diesem Team tatsächlich eingesetzt?", "multi", Options.Technologies, true, Categories.Tech),
+        Q("skillLevel", "Welches Niveau braucht die Stelle zum Start?", "single", Options.SkillLevels, false, Categories.Tech),
         Q("developmentFocus", "In welchen Bereichen arbeitet der Junior überwiegend?", "multi", Options.DevelopmentFocus, true, Categories.Tech),
         Q("tools", "Welche Werkzeuge nutzt das Team täglich?", "multi", Options.Tools, false, Categories.Tech),
         Q("methods", "Welche Arbeitsweisen nutzt ihr?", "multi", Options.Methods, false, Categories.Tech),
@@ -133,6 +150,9 @@ public static class QuestionnaireCatalog
         Q("communicationStyle", "Wie kommuniziert euer Team überwiegend?", "scale", [], false, Categories.Collaboration, "synchron (Calls)", "asynchron (Chat, Tickets)"),
         Q("meetings", "Wie viel Zeit verbringt ein Junior täglich in Meetings?", "single", Options.Meetings, false, Categories.Collaboration),
         Q("teamSize", "Wie groß ist das Team, in dem der Junior arbeitet?", "single", Options.TeamSizes, false, Categories.Collaboration),
+        Q("errorCulture", "Wie offen geht ihr mit Fehlern um?", "scale", [], false, Categories.Collaboration, "kaum", "sehr offen"),
+        Q("taskClarity", "Wie genau sind Aufgaben bei euch beschrieben?", "scale", [], false, Categories.Collaboration, "kaum", "sehr genau"),
+        Q("customerContact", "Wie viel Kontakt zu Kunden oder Nutzern hat ein Junior?", "scale", [], false, Categories.Collaboration, "keinen", "sehr viel"),
 
         // Lernen und Entwicklung
         Q("onboarding", "Wie strukturiert ist die Einarbeitung für einen Junior?", "scale", [], true, Categories.Learning, "kaum", "sehr strukturiert"),
@@ -143,6 +163,10 @@ public static class QuestionnaireCatalog
 
         // Rahmenbedingungen
         Q("workModel", "Welche Arbeitsmodelle bietet ihr für diese Stelle an?", "multi", Options.WorkModels, true, Categories.Conditions),
+        Q("contractType", "Welche Vertragsarten bietet ihr an?", "multi", Options.ContractTypes, false, Categories.Conditions),
+        Q("flexibility", "Wie sind die Arbeitszeiten bei euch geregelt?", "single", Options.Flexibility, false, Categories.Conditions),
+        Q("travel", "Wie oft fallen Dienstreisen an?", "single", Options.Travel, false, Categories.Conditions),
+        Q("salaryGrowth", "Gibt es bei euch feste Gehaltsstufen?", "single", Options.YesNo, false, Categories.Conditions),
         Q("officeDays", "Wie viele Bürotage pro Woche erwartet ihr?", "single", Options.OfficeDays, false, Categories.Conditions),
         Q("hoursPerWeek", "Wie viele Stunden pro Woche umfasst die Stelle?", "single", Options.Hours, false, Categories.Conditions),
         Q("startDate", "Ab wann soll die Stelle besetzt werden?", "single", Options.StartDates, false, Categories.Conditions),

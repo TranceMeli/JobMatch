@@ -17,7 +17,7 @@ const backendCommand = process.env.E2E_BACKEND_DLL
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: false,
-  workers: 1,
+  workers: process.env.CI ? 2 : 3, // Dateien laufen parallel, Tests innerhalb einer Datei nacheinander
   timeout: 30_000,
   reporter: [
     ['list'],
@@ -37,8 +37,8 @@ export default defineConfig({
     { name: 'mobile', dependencies: ['desktop'], testMatch: /mobile\.spec\.js/, use: { ...browser, viewport: { width: 375, height: 812 }, hasTouch: true } },
     // 4. Neue Konten: Registrierung, Unternehmen mit Stelle und reine Tastaturbedienung (nach dem Desktop-Ablauf, der genau einen Kandidaten erwartet)
     { name: 'flows', dependencies: ['desktop'], testMatch: /(registration|company|keyboard|motion)\.spec\.js/, use: { ...browser, viewport: { width: 1440, height: 900 } } },
-    // 5. Barrierefreiheit und Ladezeit (braucht das Match aus dem Desktop-Ablauf)
-    { name: 'quality', dependencies: ['desktop'], testMatch: /quality\.spec\.js/, use: { ...browser, viewport: { width: 1440, height: 900 } } },
+    // 5. Barrierefreiheit und Ladezeit: allein am Schluss, damit parallele Tests die Messung nicht verfälschen
+    { name: 'quality', dependencies: ['desktop', 'mobile', 'flows'], testMatch: /quality\.spec\.js/, use: { ...browser, viewport: { width: 1440, height: 900 } } },
   ],
   webServer: [
     {

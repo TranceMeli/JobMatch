@@ -32,7 +32,7 @@ test('Barrierefreiheit: Profil, Matches und Abgleich', async ({ page }) => {
   await expectAccessible(page, 'Matches')
 
   await page.getByRole('button', { name: 'Antworten Frage für Frage vergleichen' }).click()
-  await expect(page.getByRole('region', { name: 'Technik' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Eckdaten' })).toBeVisible()
   await expectAccessible(page, 'Abgleich')
 })
 
@@ -44,7 +44,7 @@ test('Barrierefreiheit: Fragebogen, Antworten und Spiegelfragen', async ({ page 
   await expectAccessible(page, 'Antwortenübersicht')
 
   await page.getByRole('button', { name: 'So werden die Fragen gespiegelt' }).click()
-  await expect(page.getByText('7 Fragenpaare in „Technik“')).toBeVisible()
+  await expect(page.getByText('8 Fragenpaare in „Technik“')).toBeVisible()
   await expectAccessible(page, 'Spiegelfragen')
 
   await page.getByRole('button', { name: /Zurück zu deinen Antworten/ }).click()

@@ -26,8 +26,10 @@ describe('QuestionnairePage (Schritte pro Kategorie)', () => {
     getQuestionnaireAnswers.mockResolvedValue({})
   })
 
-  async function renderPage(onSaved = vi.fn()) {
+  /** Beim ersten Mal fragt die Seite nach dem Umfang: „Alle Fragen“ oder „Schnellstart“ */
+  async function renderPage(onSaved = vi.fn(), start = /Alle Fragen/) {
     render(<QuestionnairePage role="User" jobType="Junior Developer" onSaved={onSaved} />)
+    await userEvent.click(await screen.findByRole('button', { name: start }))
     await screen.findByRole('heading', { level: 2, name: 'Technik' })
     return onSaved
   }
@@ -80,6 +82,54 @@ describe('QuestionnairePage (Schritte pro Kategorie)', () => {
       motivation: 'Ich lerne gern.',
     })
     expect(onSaved).toHaveBeenCalledWith('Junior Developer')
+  })
+
+  it('nennt im Einstieg den Umfang und führt im Schnellstart nur durch Pflichtfragen', async () => {
+    render(<QuestionnairePage role="User" jobType="Junior Developer" onSaved={vi.fn()} />)
+
+    expect(await screen.findByRole('heading', { name: 'Wie möchtest du starten?' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Alle Fragen/ })).toHaveTextContent('4 Fragen in 3 Schritten')
+    const quick = screen.getByRole('button', { name: /Schnellstart/ })
+    expect(quick).toHaveTextContent('2 Pflichtfragen')
+    await userEvent.click(quick)
+
+    expect(screen.getByText('Schritt 1 von 2')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Technik' })).toHaveFocus()
+    expect(screen.queryByText('Zusammenarbeit')).not.toBeInTheDocument()
+  })
+
+  it('zeigt mit gespeicherten Antworten gleich alle Fragen und die gesetzten Muss', async () => {
+    getQuestionnaireAnswers.mockResolvedValue({ technologies: ['React'], mustHaves: ['technologies'] })
+    render(<QuestionnairePage role="User" jobType="Junior Developer" onSaved={vi.fn()} />)
+
+    expect(await screen.findByText('Schritt 1 von 3')).toBeInTheDocument()
+    expect(screen.getByText('1 von 3 Muss vergeben')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Muss für mich/ })).toHaveAttribute('aria-pressed', 'true')
+
+    // Ohne Antwort gibt es kein Muss
+    await userEvent.click(screen.getByRole('button', { name: 'React' }))
+    expect(screen.getByText('0 von 3 Muss vergeben')).toBeInTheDocument()
+  })
+
+  it('erlaubt höchstens drei Muss, nur für beantwortete Fragen, und speichert sie', async () => {
+    saveQuestionnaire.mockResolvedValue({})
+    const scale = (key) => ({ key, text: `Frage ${key}`, type: 'scale', options: [], required: false, category: 'Technik' })
+    getQuestionnaire.mockResolvedValue({ questions: ['a', 'b', 'c', 'd'].map(scale) })
+    await renderPage()
+    const must = screen.getAllByRole('button', { name: /Muss für mich/ })
+
+    await userEvent.click(must[0])
+    expect(screen.getByRole('alert')).toHaveTextContent('Beantworte die Frage zuerst')
+
+    for (const button of screen.getAllByRole('button', { name: '4 von 5' })) await userEvent.click(button)
+    for (const button of must) await userEvent.click(button)
+    expect(screen.getByRole('alert')).toHaveTextContent('Höchstens 3 Muss sind möglich')
+    expect(must[3]).toHaveAttribute('aria-pressed', 'false')
+
+    await userEvent.click(must[0])
+    await userEvent.click(must[3])
+    await userEvent.click(screen.getByRole('button', { name: 'Antworten speichern' }))
+    expect(saveQuestionnaire).toHaveBeenCalledWith('Junior Developer', { a: 4, b: 4, c: 4, d: 4, mustHaves: ['b', 'c', 'd'] })
   })
 
   it('weist bei Freitexten auf sensible Angaben hin', async () => {

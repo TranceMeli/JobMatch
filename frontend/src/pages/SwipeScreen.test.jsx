@@ -54,6 +54,23 @@ describe('SwipeScreen', () => {
     expect(screen.getByText(/Karlsruhe · Hybrid · 42\.000–48\.000 € \/ Jahr/)).toBeInTheDocument()
   })
 
+  it('zeigt Datenbasis, Hinweise und nicht erfüllte Muss beider Seiten', async () => {
+    getMatchingCandidates.mockResolvedValue([{
+      ...techBau, comparedCriteria: 19, totalCriteria: 44, hints: ['Dein Gehaltswunsch liegt 2.000 € über der Spanne'],
+      mustConflicts: [
+        { topic: 'Arbeitsmodell', ownMust: true, ownAnswer: 'Hybrid', otherAnswer: 'Vor Ort' },
+        { topic: 'Deutschniveau', ownMust: false, ownAnswer: 'B1', otherAnswer: null },
+      ],
+    }])
+    renderScreen()
+
+    expect(await screen.findByText('19 von 44 Kriterien verglichen')).toBeInTheDocument()
+    expect(screen.getByText('Dein Gehaltswunsch liegt 2.000 € über der Spanne')).toBeInTheDocument()
+    expect(screen.getByText('2 Muss passen nicht')).toBeInTheDocument()
+    expect(screen.getByText('Arbeitsmodell: Du möchtest Hybrid. Die Stelle bietet Vor Ort.')).toBeInTheDocument()
+    expect(screen.getByText('Deutschniveau ist dem Unternehmen wichtig. Deine Angabe: B1.')).toBeInTheDocument()
+  })
+
   it('zwei Stellen desselben Unternehmens sind zwei Karten', async () => {
     getMatchingCandidates.mockResolvedValue([techBau, { ...techBau, jobId: 8, title: 'Backend Developer' }])
     const { onInterest } = renderScreen()

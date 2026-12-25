@@ -68,6 +68,10 @@ const styles = {
     lineHeight: '1.5',
     color: 'var(--color-text-secondary)',
   },
+  basis: { fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)', marginTop: '-4px' },
+  notice: { padding: '8px 12px', borderRadius: 'var(--radius)', fontSize: 'var(--text-sm)', lineHeight: '1.5' },
+  hint: { display: 'flex', alignItems: 'flex-start', gap: '6px', background: 'var(--color-warning-bg)', color: 'var(--color-warning-text)' },
+  conflict: { background: 'var(--color-danger-bg)', color: 'var(--color-danger-text)' },
   meta: {
     display: 'flex',
     justifyContent: 'space-between',
@@ -83,6 +87,26 @@ const styles = {
     fontSize: 'var(--text-sm)',
     color: 'var(--color-text-muted)',
   },
+}
+
+/** Eigenes Muss mit Wunsch und Angebot, beim Muss der Gegenseite nur Thema und eigene Angabe. */
+function MustConflicts({ conflicts, isJob }) {
+  const you = isJob ? 'Du möchtest' : 'Ihr möchtet'
+  const own = isJob ? 'Deine Angabe' : 'Eure Angabe'
+  const other = isJob ? 'dem Unternehmen' : 'dem Bewerber'
+
+  return (
+    <div style={{ ...styles.notice, ...styles.conflict }}>
+      <strong>{conflicts.length === 1 ? 'Ein Muss passt nicht' : `${conflicts.length} Muss passen nicht`}</strong>
+      {conflicts.map((c) => (
+        <div key={c.topic}>
+          {c.ownMust
+            ? `${c.topic}: ${you} ${c.ownAnswer}. ${c.otherAnswer ? `Die Stelle bietet ${c.otherAnswer}.` : 'Die Gegenseite hat etwas anderes angegeben.'}`
+            : `${c.topic} ist ${other} wichtig. ${own}: ${c.ownAnswer}.`}
+        </div>
+      ))}
+    </div>
+  )
 }
 
 const SwipeCard = forwardRef(function SwipeCard(
@@ -120,10 +144,15 @@ const SwipeCard = forwardRef(function SwipeCard(
 
           {card.matchScore != null && (
             <>
-              <div style={styles.match}>
+              <div style={{ ...styles.match, ...(card.mustConflicts?.length > 0 ? { background: 'var(--color-bg)' } : {}) }}>
                 <Icon name="auto_awesome" size={14} />
                 {card.matchScore} % Match
               </div>
+              {card.totalCriteria > 0 && (
+                <div style={styles.basis}>{card.comparedCriteria} von {card.totalCriteria} Kriterien verglichen</div>
+              )}
+
+              {card.mustConflicts?.length > 0 && <MustConflicts conflicts={card.mustConflicts} isJob={isJob} />}
 
               {card.matchReasons?.length > 0 && (
                 <div style={styles.reasons}>
@@ -132,6 +161,13 @@ const SwipeCard = forwardRef(function SwipeCard(
                   ))}
                 </div>
               )}
+
+              {card.hints?.map((hint) => (
+                <div key={hint} style={{ ...styles.notice, ...styles.hint }}>
+                  <Icon name="warning" size={18} />
+                  {hint}
+                </div>
+              ))}
             </>
           )}
 

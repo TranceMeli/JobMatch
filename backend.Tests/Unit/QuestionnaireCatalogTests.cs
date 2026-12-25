@@ -16,10 +16,10 @@ public class QuestionnaireCatalogTests
     };
 
     [Fact]
-    public void Beide_Seiten_haben_37_Fragen()
+    public void Beide_Seiten_haben_45_Fragen()
     {
-        Assert.Equal(37, Applicant.Count);
-        Assert.Equal(37, Company.Count);
+        Assert.Equal(45, Applicant.Count);
+        Assert.Equal(45, Company.Count);
     }
 
     [Fact]

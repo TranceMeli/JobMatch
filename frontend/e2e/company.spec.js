@@ -15,11 +15,12 @@ const signIn = async (page, email) => {
 const nav = (page, name) => page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('button', { name })
 
 test('Unternehmen: von der Registrierung über die erste Stelle bis zum Match', async ({ page }) => {
+  test.setTimeout(60_000) // langer Ablauf mit zwei Konten und mehreren axe-Prüfungen
   const stamp = Date.now()
   const companyEmail = `firma-${stamp}@example.com`
   const applicantEmail = `quinn-${stamp}@example.com`
-  const applicant = await createAccount({ email: applicantEmail, password: PASSWORD, name: 'Quinn Qualität' })
-  await saveAnswers(applicant.token, QA, { ...applicantAnswers, ...qa, careerDirection: ['Testautomatisierung'] })
+  const applicant = await createAccount({ email: applicantEmail, password: PASSWORD, name: 'Quinn Qualität', profile: { salaryExpectation: '50000', experienceLevel: 'Junior' } })
+  await saveAnswers(applicant.token, QA, { ...applicantAnswers, ...qa, careerDirection: ['Testautomatisierung'], mustHaves: ['workModel'] }) // Muss: Hybrid, die Stelle ist Remote
 
   await test.step('Registrieren als Unternehmen und bestätigen', async () => {
     await page.goto('/')
@@ -49,12 +50,15 @@ test('Unternehmen: von der Registrierung über die erste Stelle bis zum Match', 
     await page.getByRole('button', { name: 'Remote', exact: true }).click()
     await page.getByLabel('Gehalt von (€ / Jahr)').fill('42000')
     await page.getByLabel('Gehalt bis (€ / Jahr)').fill('48000')
+    await page.getByRole('button', { name: 'Junior', exact: true }).click()
     await page.getByLabel('Aufgaben *').fill('Du automatisierst Tests für unsere Web-App.')
     await expectAccessible(page, 'Stelle anlegen')
     await shot(page, '15-stelle-anlegen', { fullPage: true })
     await page.getByRole('button', { name: 'Veröffentlichen' }).click()
 
     // Danach folgt der Fragebogen der gewählten Kategorie
+    await expect(page.getByRole('heading', { name: 'Wie möchtet ihr starten?' })).toBeVisible()
+    await page.getByRole('button', { name: /Alle Fragen/ }).click()
     await expect(page.getByRole('heading', { level: 1, name: QA })).toBeVisible()
     await expect(page.getByText(/Welche Testwerkzeuge und Sprachen werden/)).toBeVisible()
   })
@@ -65,11 +69,15 @@ test('Unternehmen: von der Registrierung über die erste Stelle bis zum Match', 
     await page.reload()
     await expect(page.getByRole('heading', { name: 'Kandidaten für Junior QA Engineer' })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Quinn Qualität' })).toBeVisible()
+    // Vor dem Match erfährt das Unternehmen weder den Betrag noch die Antwort
+    await expect(page.getByText('Das Gehalt passt nur teilweise')).toBeVisible()
+    await expect(page.getByText(/Arbeitsmodell ist dem Bewerber wichtig/)).toBeVisible()
+    await expect(page.getByText(/50\.000|2\.000/)).toHaveCount(0)
     await page.getByRole('button', { name: /Interesse zeigen/ }).click()
     await expect(page.getByRole('heading', { name: 'Alles gesehen' })).toBeVisible()
 
     await nav(page, /Stellen/).click()
-    await expect(page.getByText('Hamburg · Remote · 42.000–48.000 € / Jahr')).toBeVisible()
+    await expect(page.getByText('Hamburg · Remote · Junior · 42.000–48.000 € / Jahr')).toBeVisible()
     await expectAccessible(page, 'Eure Stellen')
     await shot(page, '16-eure-stellen')
     await logout(page)
@@ -79,6 +87,10 @@ test('Unternehmen: von der Registrierung über die erste Stelle bis zum Match', 
     await signIn(page, applicantEmail)
     await expect(page.getByRole('heading', { name: 'Junior QA Engineer' })).toBeVisible()
     await expect(page.getByText('Nordlicht GmbH')).toBeVisible()
+    await expect(page.getByText('Arbeitsmodell: Du möchtest Hybrid. Die Stelle bietet Remote.')).toBeVisible()
+    await expect(page.getByText('Dein Gehaltswunsch liegt 2.000 € über der Spanne')).toBeVisible()
+    await expect(page.getByText(/\d+ von 44 Kriterien verglichen/)).toBeVisible()
+    await expectAccessible(page, 'Karte mit Hinweisen')
     await shot(page, '17-karte-mit-stelle')
     await page.getByRole('button', { name: /Interesse zeigen/ }).click()
     await expect(page.getByRole('heading', { name: 'Match mit Nordlicht GmbH' })).toBeVisible()

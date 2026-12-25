@@ -65,8 +65,8 @@ function Privacy() {
       <ul style={styles.ul}>
         <li><b>Konto:</b> Vor- und Nachname, E-Mail-Adresse und dein Passwort, das nur als sicherer Hash gespeichert wird.</li>
         <li><b>Profil:</b> die Angaben, die du selbst einträgst, z. B. Position, Erfahrung, Ausbildung, Skills, Sprachen, Standort, Gehaltsvorstellung, Verfügbarkeit und Links (GitHub, LinkedIn, Portfolio). Bei Unternehmen: Branche, Größe, Standorte, Remote-Optionen und Benefits.</li>
-        <li><b>Stellen (Unternehmen):</b> Titel, Jobkategorie, Standort, Arbeitsmodell, Gehaltsspanne, Skills und Aufgaben.</li>
-        <li><b>Fragebogen:</b> deine Antworten für die gewählte Jobkategorie, z. B. zu Technik, Zusammenarbeit, Rahmenbedingungen (Arbeitszeit, Bürotage, Startzeitpunkt, Deutschniveau), Werten und Bewerbungsprozess, dazu Freitexte. Nur die markierten Pflichtfragen musst du beantworten, leere freiwillige Fragen werden beim Matching übersprungen.</li>
+        <li><b>Stellen (Unternehmen):</b> Titel, Jobkategorie, Standort, Arbeitsmodell, Gehaltsspanne, Erfahrungslevel, Skills und Aufgaben.</li>
+        <li><b>Fragebogen:</b> deine Antworten für die gewählte Jobkategorie, z. B. zu Technik, Zusammenarbeit, Rahmenbedingungen (Arbeitszeit, Bürotage, Startzeitpunkt, Vertragsart, Dienstreisen, Deutschniveau), Werten und Bewerbungsprozess, dazu Freitexte und bis zu drei Antworten, die du als „Muss“ markierst. Nur die markierten Pflichtfragen musst du beantworten, leere freiwillige Fragen werden beim Matching übersprungen.</li>
         <li><b>Bewertungen und Matches:</b> bei wem du Interesse gezeigt oder gepasst hast, und daraus entstandene Matches, auch ob du sie schon gesehen hast.</li>
         <li><b>Meldungen und Blockierungen:</b> wen du gemeldet oder blockiert hast, mit Grund und deiner freiwilligen Beschreibung. Die gemeldete Seite erfährt davon nichts.</li>
         <li><b>Benachrichtigungen:</b> ob du bei einem neuen Match eine E-Mail bekommen möchtest. Dazu kommen E-Mails, die für das Konto nötig sind (Adresse bestätigen, Passwort zurücksetzen).</li>
@@ -84,11 +84,13 @@ function Privacy() {
 
       <h2 style={styles.h2}>4. Matching und Profiling</h2>
       <p style={styles.p}>
-        JobMatch berechnet aus den Fragebogen-Antworten beider Seiten automatisch einen Match-Score. 85 % stammen aus
-        den Auswahlfragen, gewichtet nach Kriterien wie Technologien, Arbeitsmodell und Einarbeitung. 15 % stammen aus den
+        JobMatch berechnet aus den Fragebogen-Antworten beider Seiten sowie aus Gehalt, Standort, Skills und Erfahrung in
+        Profil und Stelle automatisch einen Match-Score. 85 % stammen aus den Auswahlfragen und diesen Eckdaten, gewichtet
+        nach Kriterien wie Technologien, Arbeitsmodell und Gehalt. 15 % stammen aus den
         Freitext-Antworten: Dafür sucht JobMatch in beiden Antworten nach gemeinsamen Themen wie Feedback oder Mentoring.
         Das geschieht anhand einer festen Stichwortliste ausschließlich auf unserem Server, ohne KI-Dienst und ohne
-        Übermittlung an Dritte. Die Gründe für den Score werden dir angezeigt.
+        Übermittlung an Dritte. Die Gründe für den Score werden dir angezeigt. Ein nicht erfülltes „Muss“
+        sortiert eine Karte ans Ende, blendet sie aber nicht aus.
       </p>
       <p style={styles.p}>
         Der Score ist eine Orientierung. Es gibt keine automatisierte Entscheidung mit rechtlicher Wirkung im Sinne von
@@ -98,6 +100,7 @@ function Privacy() {
       <h2 style={styles.h2}>5. Wer deine Daten sieht</h2>
       <ul style={styles.ul}>
         <li>Passende Nutzer der anderen Seite sehen deine Profilkarte: Name, Position, Tags, Beschreibung und Standort, dazu Match-Score und Gründe. Bei Unternehmen sehen sie die ausgeschriebene Stelle.</li>
+        <li>Vor einem Match erfahren Unternehmen nur, ob Gehalt, Standort und Erfahrung passen, nicht die Höhe deines Gehaltswunschs. Ist ein Muss nicht erfüllt, sieht die andere Seite das Thema, aber nicht deine Antwort. Nach einem gegenseitigen Match sehen beide im Abgleich alle Antworten.</li>
         <li>Wen du blockierst, der sieht dich nicht mehr, und du siehst die andere Seite nicht mehr.</li>
         <li>E-Mail-Adresse und LinkedIn werden erst nach einem gegenseitigen Match freigeschaltet.</li>
         <li>Es gibt keine Weitergabe an Dritte und keine Übermittlung in Drittländer. Schriften werden von unserem eigenen Server geladen, es gibt keine Analyse- oder Tracking-Dienste.</li>

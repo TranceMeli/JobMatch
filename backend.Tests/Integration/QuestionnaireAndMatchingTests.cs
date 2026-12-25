@@ -13,7 +13,7 @@ public class QuestionnaireAndMatchingTests : IClassFixture<JobMatchFactory>
     public QuestionnaireAndMatchingTests(JobMatchFactory factory) => _factory = factory;
 
     [Fact]
-    public async Task Fragebogen_liefert_37_Fragen_mit_Kategorien_und_Skalenbeschriftung()
+    public async Task Fragebogen_liefert_45_Fragen_mit_Kategorien_und_Skalenbeschriftung()
     {
         var client = _factory.CreateHttpsClient();
         await client.LoginAsync(UserEmail, UserPassword);
@@ -21,7 +21,7 @@ public class QuestionnaireAndMatchingTests : IClassFixture<JobMatchFactory>
         var json = await client.GetJsonAsync($"/api/questionnaires/{Job}");
         var questions = json.GetProperty("questions").EnumerateArray().ToList();
 
-        Assert.Equal(37, questions.Count);
+        Assert.Equal(45, questions.Count);
         Assert.All(questions, q => Assert.False(string.IsNullOrEmpty(q.GetProperty("category").GetString())));
         var scale = questions.First(q => q.GetProperty("key").GetString() == "pairProgramming");
         Assert.Equal("gar nicht", scale.GetProperty("scaleMin").GetString());
@@ -109,6 +109,27 @@ public class QuestionnaireAndMatchingTests : IClassFixture<JobMatchFactory>
         // Ein entstandenes Match lässt sich nicht stillschweigend rückgängig machen
         var undo = await company.DeleteAsync($"/api/matching/interest?targetUserId={userId}&jobId={jobId}");
         Assert.Equal(HttpStatusCode.Conflict, undo.StatusCode);
+    }
+
+    public static TheoryData<string[], string> InvalidMusts => new()
+    {
+        { ["workModel", "autonomy", "onboarding", "teamStyle"], "höchstens 3" },
+        { ["motivation"], "kein Muss" }, // Freitext
+        { ["gibtEsNicht"], "kein Muss" },
+        { ["travel"], "Beantworte zuerst" },
+    };
+
+    [Theory]
+    [MemberData(nameof(InvalidMusts))]
+    public async Task Ungueltige_Muss_Kriterien_werden_abgelehnt(string[] musts, string message)
+    {
+        var client = _factory.CreateHttpsClient();
+        await client.LoginAsync(UserEmail, UserPassword);
+
+        var response = await client.SaveAnswersAsync(Answers.Merge(Answers.ApplicantRequired(), new() { ["mustHaves"] = musts }));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains(message, await ErrorOf(response));
     }
 
     [Fact]

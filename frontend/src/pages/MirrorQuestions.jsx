@@ -177,7 +177,7 @@ export default function MirrorQuestions({ role, jobType, onBack }) {
             })}
 
             <p style={styles.note}>
-              Auswahlfragen bestimmen 85 % des Match-Scores, Freitexte 15 %. Optionale Fragen, die eine Seite nicht
+              Auswahlfragen bestimmen zusammen mit Eckdaten wie Gehalt und Ort 85 % des Match-Scores, Freitexte 15 %. Optionale Fragen, die eine Seite nicht
               beantwortet, werden beim Abgleich übersprungen und senken den Score nicht. Fragen zu Alter, Herkunft,
               Religion oder Gesundheit werden bewusst nicht gestellt.
             </p>

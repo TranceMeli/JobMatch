@@ -8,7 +8,7 @@ export function formatSalary(min, max) {
   return null
 }
 
-/** Standort · Arbeitsmodell · Gehalt, ohne leere Teile */
-export function jobFacts({ location, workModel, salaryMin, salaryMax }) {
-  return [location, workModel, formatSalary(salaryMin, salaryMax)].filter(Boolean).join(' · ')
+/** Standort · Arbeitsmodell · Erfahrung · Gehalt, ohne leere Teile */
+export function jobFacts({ location, workModel, experienceLevel, salaryMin, salaryMax }) {
+  return [location, workModel, experienceLevel, formatSalary(salaryMin, salaryMax)].filter(Boolean).join(' · ')
 }

@@ -8,7 +8,8 @@ public record SaveJobRequest(
     int? SalaryMin,
     int? SalaryMax,
     IReadOnlyList<string>? Skills,
-    string Tasks);
+    string Tasks,
+    string? ExperienceLevel = null);
 
 public record SetJobActiveRequest(bool IsActive);
 
@@ -22,6 +23,7 @@ public record JobDto(
     int? SalaryMax,
     IReadOnlyList<string> Skills,
     string Tasks,
+    string? ExperienceLevel,
     bool IsActive,
     int MatchCount,
     bool HasQuestionnaire);

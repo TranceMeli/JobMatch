@@ -156,6 +156,7 @@ describe('Stellen', () => {
     await userEvent.selectOptions(screen.getByLabelText('Jobkategorie *'), 'QA Engineer')
     await userEvent.type(screen.getByLabelText('Standort *'), 'Berlin')
     await userEvent.click(screen.getByRole('button', { name: 'Remote' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Junior' }))
     await userEvent.type(screen.getByLabelText('Aufgaben *'), 'Testen')
     await userEvent.type(screen.getByLabelText('Gehalt von (€ / Jahr)'), '60000')
     await userEvent.type(screen.getByLabelText('Gehalt bis (€ / Jahr)'), '50000')
@@ -165,7 +166,7 @@ describe('Stellen', () => {
 
     await userEvent.clear(screen.getByLabelText('Gehalt bis (€ / Jahr)'))
     await userEvent.click(publish)
-    expect(api.createJob).toHaveBeenCalledWith(expect.objectContaining({ workModel: 'Remote', salaryMin: 60000, salaryMax: null }))
+    expect(api.createJob).toHaveBeenCalledWith(expect.objectContaining({ workModel: 'Remote', experienceLevel: 'Junior', salaryMin: 60000, salaryMax: null }))
     expect(onSaved).toHaveBeenCalledWith(job)
   })
 })

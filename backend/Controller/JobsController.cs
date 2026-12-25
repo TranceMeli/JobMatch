@@ -92,6 +92,8 @@ public class JobsController(AppDbContext db) : ApiControllerBase
             return "Beschreibe die Aufgaben mit höchstens 2000 Zeichen.";
         if (r.Skills is { Count: > 15 } || r.Skills?.Any(s => string.IsNullOrWhiteSpace(s) || s.Length > 40) == true)
             return "Gib höchstens 15 Skills mit je höchstens 40 Zeichen an.";
+        if (!string.IsNullOrEmpty(r.ExperienceLevel) && !MatchFacts.ExperienceLevels.Contains(r.ExperienceLevel))
+            return "Wähle ein gültiges Erfahrungslevel.";
         return null;
     }
 
@@ -105,6 +107,7 @@ public class JobsController(AppDbContext db) : ApiControllerBase
         job.SalaryMax = r.SalaryMax;
         job.Skills = r.Skills?.Select(s => s.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToList() ?? [];
         job.Tasks = r.Tasks.Trim();
+        job.ExperienceLevel = string.IsNullOrEmpty(r.ExperienceLevel) ? null : r.ExperienceLevel;
         job.UpdatedAt = DateTime.UtcNow;
     }
 
@@ -119,7 +122,7 @@ public class JobsController(AppDbContext db) : ApiControllerBase
         var answered = await db.QuestionnaireResponses.Where(x => x.UserId == UserId).Select(x => x.JobType).ToListAsync();
 
         return jobs.Select(x => new JobDto(
-            x.Id, x.Title, x.JobType, x.Location, x.WorkModel, x.SalaryMin, x.SalaryMax, x.Skills, x.Tasks, x.IsActive,
+            x.Id, x.Title, x.JobType, x.Location, x.WorkModel, x.SalaryMin, x.SalaryMax, x.Skills, x.Tasks, x.ExperienceLevel, x.IsActive,
             matchCounts.GetValueOrDefault(x.Id), answered.Contains(x.JobType))).ToList();
     }
 }

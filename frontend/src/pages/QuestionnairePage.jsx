@@ -168,6 +168,49 @@ const styles = {
     fontSize: 'var(--text-base)',
     fontWeight: '600',
   },
+  questionHead: { display: 'flex', justifyContent: 'flex-end', marginBottom: '8px' },
+  must: {
+    minHeight: '36px',
+    padding: '0 12px',
+    borderRadius: 'var(--radius)',
+    border: '1px solid var(--color-nav-bg)',
+    background: 'var(--color-surface)',
+    color: 'var(--color-text-secondary)',
+    fontSize: 'var(--text-sm)',
+    fontWeight: '600',
+  },
+  mustActive: { background: 'var(--color-nav-bg)', color: '#fff' },
+  mustHint: { marginBottom: '10px', fontSize: 'var(--text-sm)', color: 'var(--color-danger-text)' },
+  mustBar: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: '6px 12px',
+    marginBottom: '20px',
+    padding: '10px 14px',
+    borderRadius: 'var(--radius)',
+    background: 'var(--color-chip-bg)',
+    fontSize: 'var(--text-sm)',
+    lineHeight: '1.5',
+    color: 'var(--color-text-secondary)',
+  },
+  choices: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' },
+  choice: {
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'flex-start',
+    gap: '6px',
+    padding: '18px',
+    borderRadius: '12px',
+    border: '2px solid var(--color-border-strong)',
+    background: 'var(--color-surface)',
+    color: 'var(--color-text-secondary)',
+    fontSize: 'var(--text-base)',
+    lineHeight: '1.5',
+    textAlign: 'left',
+  },
+  choiceMain: { border: '2px solid var(--color-nav-bg)', background: 'var(--color-chip-bg)' },
+  choiceTitle: { fontWeight: '600', fontSize: 'var(--text-lg)', color: 'var(--color-text-primary)' },
   legend: {
     fontSize: 'var(--text-xs)',
     color: 'var(--color-text-muted)',
@@ -188,6 +231,8 @@ const styles = {
   },
 }
 
+const MAX_MUST = 3
+
 function updateAnswer(setAnswers, key, value) {
   setAnswers((current) => ({ ...current, [key]: value }))
 }
@@ -199,6 +244,10 @@ function isAnswered(value) {
 export default function QuestionnairePage({ role, jobType, onSaved }) {
   const [questions, setQuestions] = useState([])
   const [answers, setAnswers] = useState({})
+  const [mustHaves, setMustHaves] = useState([]) // Schlüssel der als Muss markierten Fragen
+  const [mustHint, setMustHint] = useState('')
+  const [mustFor, setMustFor] = useState(null) // Frage, zu der der Hinweis gehört
+  const [mode, setMode] = useState('all') // 'choose' beim ersten Mal, dann 'quick' (nur Pflichtfragen) oder 'all'
   const [step, setStep] = useState(0)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -221,7 +270,10 @@ export default function QuestionnairePage({ role, jobType, onSaved }) {
         if (!active) return
 
         setQuestions(questionnaire.questions || [])
-        setAnswers(existing || {})
+        const { mustHaves: savedMusts = [], ...savedAnswers } = existing || {}
+        setAnswers(savedAnswers)
+        setMustHaves(savedMusts)
+        setMode(Object.keys(savedAnswers).length === 0 ? 'choose' : 'all')
       } catch (err) {
         if (active) setError(err.message)
       } finally {
@@ -236,17 +288,20 @@ export default function QuestionnairePage({ role, jobType, onSaved }) {
     }
   }, [jobType])
 
+  const required = useMemo(() => questions.filter((q) => q.required), [questions])
+  const activeQuestions = mode === 'quick' ? required : questions
+
   // Kategorien in der Reihenfolge des Katalogs bilden die Schritte
   const categories = useMemo(() => {
     const order = []
-    for (const q of questions) {
+    for (const q of activeQuestions) {
       if (!order.includes(q.category)) order.push(q.category)
     }
     return order
-  }, [questions])
+  }, [activeQuestions])
 
   const current = categories[step]
-  const stepQuestions = questions.filter((q) => q.category === current)
+  const stepQuestions = activeQuestions.filter((q) => q.category === current)
   const isLast = step === categories.length - 1
 
   function goTo(index) {
@@ -255,6 +310,28 @@ export default function QuestionnairePage({ role, jobType, onSaved }) {
     window.scrollTo(0, 0)
     // Fokus auf die neue Schrittüberschrift, damit Screenreader den Wechsel ansagen
     setTimeout(() => stepTitleRef.current?.focus(), 0)
+  }
+
+  function start(nextMode) {
+    setMode(nextMode)
+    setTimeout(() => stepTitleRef.current?.focus(), 0)
+  }
+
+  // Nur beantwortete Fragen können ein Muss sein; geleerte Antworten verlieren die Markierung
+  const activeMusts = mustHaves.filter((key) => isAnswered(answers[key]))
+
+  function toggleMust(question) {
+    if (activeMusts.includes(question.key)) {
+      setMustHaves(activeMusts.filter((key) => key !== question.key))
+      setMustHint('')
+    } else if (!isAnswered(answers[question.key])) {
+      setMustHint('Beantworte die Frage zuerst, dann kannst du sie als Muss markieren.')
+    } else if (activeMusts.length >= MAX_MUST) {
+      setMustHint(`Höchstens ${MAX_MUST} Muss sind möglich. Nimm zuerst eines zurück.`)
+    } else {
+      setMustHaves([...activeMusts, question.key])
+      setMustHint('')
+    }
   }
 
   function missingRequired(list) {
@@ -283,7 +360,7 @@ export default function QuestionnairePage({ role, jobType, onSaved }) {
     setError(null)
 
     try {
-      await saveQuestionnaire(jobType, answers)
+      await saveQuestionnaire(jobType, activeMusts.length > 0 ? { ...answers, mustHaves: activeMusts } : answers)
       onSaved(jobType)
     } catch (err) {
       setError(err.message)
@@ -371,7 +448,33 @@ export default function QuestionnairePage({ role, jobType, onSaved }) {
   }
 
   const isApplicant = role === 'User'
-  const answeredCount = questions.filter((q) => isAnswered(answers[q.key])).length
+  if (mode === 'choose' && questions.length > 0) {
+    return (
+      <main style={styles.screen}>
+        <div style={{ ...styles.card, flex: 'none', alignSelf: 'flex-start', padding: '28px' }}>
+          <h1 style={styles.title}>{isApplicant ? 'Wie möchtest du starten?' : 'Wie möchtet ihr starten?'}</h1>
+          <p style={{ ...styles.subtitle, marginBottom: '18px' }}>
+            {jobType} · {isApplicant ? 'Du kannst' : 'Ihr könnt'} jederzeit unter „Fragebogen“ weitere Fragen beantworten.
+          </p>
+          <div style={styles.choices}>
+            <button type="button" style={{ ...styles.choice, ...styles.choiceMain }} onClick={() => start('quick')}>
+              <Icon name="bolt" size={24} />
+              <span style={styles.choiceTitle}>Schnellstart</span>
+              <span>{required.length} Pflichtfragen, dann {isApplicant ? 'siehst du die ersten Stellen' : 'seht ihr die ersten Bewerber'}.</span>
+            </button>
+            <button type="button" style={styles.choice} onClick={() => start('all')}>
+              <Icon name="checklist" size={24} />
+              <span style={styles.choiceTitle}>Alle Fragen</span>
+              <span>{questions.length} Fragen in {new Set(questions.map((q) => q.category)).size} Schritten für einen genaueren Score.</span>
+            </button>
+          </div>
+        </div>
+      </main>
+    )
+  }
+
+  const mustLabel = isApplicant ? 'Muss für mich' : 'Muss für uns'
+  const answeredCount = activeQuestions.filter((q) => isAnswered(answers[q.key])).length
 
   return (
     <main style={styles.screen}>
@@ -386,15 +489,15 @@ export default function QuestionnairePage({ role, jobType, onSaved }) {
 
           <div style={styles.progressRow}>
             <span>Schritt {step + 1} von {categories.length}</span>
-            <span>{answeredCount} von {questions.length} beantwortet</span>
+            <span>{answeredCount} von {activeQuestions.length} beantwortet</span>
           </div>
-          <div style={styles.progressTrack} role="progressbar" aria-label="Fortschritt" aria-valuemin={0} aria-valuemax={questions.length} aria-valuenow={answeredCount}>
-            <div style={{ ...styles.progressFill, width: `${questions.length ? (answeredCount / questions.length) * 100 : 0}%` }} />
+          <div style={styles.progressTrack} role="progressbar" aria-label="Fortschritt" aria-valuemin={0} aria-valuemax={activeQuestions.length} aria-valuenow={answeredCount}>
+            <div style={{ ...styles.progressFill, width: `${activeQuestions.length ? (answeredCount / activeQuestions.length) * 100 : 0}%` }} />
           </div>
 
           <ol style={styles.steps} aria-label="Kategorien">
             {categories.map((category, index) => {
-              const list = questions.filter((q) => q.category === category)
+              const list = activeQuestions.filter((q) => q.category === category)
               const done = list.every((q) => isAnswered(answers[q.key]))
               return (
                 <li key={category}>
@@ -415,7 +518,18 @@ export default function QuestionnairePage({ role, jobType, onSaved }) {
 
         <div style={styles.body}>
           <h2 ref={stepTitleRef} tabIndex={-1} style={styles.stepTitle}>{current}</h2>
-          <div style={styles.legend}>* Pflichtfrage · alle anderen Fragen sind freiwillig und werden beim Matching übersprungen, wenn sie leer bleiben.</div>
+          <div style={styles.legend}>
+            {mode === 'quick'
+              ? '* Pflichtfrage · Im Schnellstart siehst du nur die Pflichtfragen.'
+              : '* Pflichtfrage · alle anderen Fragen sind freiwillig und werden beim Matching übersprungen, wenn sie leer bleiben.'}
+          </div>
+
+          {stepQuestions.some((q) => q.type !== 'text') && (
+            <div style={styles.mustBar}>
+              <strong aria-live="polite">{activeMusts.length} von {MAX_MUST} Muss vergeben</strong>
+              <span>Ein Muss sortiert unpassende {isApplicant ? 'Stellen' : 'Bewerber'} ans Ende. Ausgeblendet wird nichts.</span>
+            </div>
+          )}
 
           {error && <div style={styles.error} role="alert">{error}</div>}
 
@@ -425,6 +539,20 @@ export default function QuestionnairePage({ role, jobType, onSaved }) {
                 {question.text}
                 {question.required ? ' *' : ''}
               </legend>
+              {question.type !== 'text' && (
+                <div style={styles.questionHead}>
+                  <button
+                    type="button"
+                    style={{ ...styles.must, ...(activeMusts.includes(question.key) ? styles.mustActive : {}) }}
+                    aria-pressed={activeMusts.includes(question.key)}
+                    aria-label={`${mustLabel}: ${question.text}`}
+                    onClick={() => { setMustFor(question.key); toggleMust(question) }}
+                  >
+                    {mustLabel}
+                  </button>
+                </div>
+              )}
+              {mustHint && mustFor === question.key && <div style={styles.mustHint} role="alert">{mustHint}</div>}
               {renderQuestion(question)}
             </fieldset>
           ))}

@@ -37,6 +37,8 @@
 
   /* Status / Danger States */
   --color-danger: #D93838;
+  --color-warning-bg: #FDEBD0;
+  --color-warning-text: #7A4100;
   --color-danger-bg: #FCE8E8;
   --color-danger-hover: #A82525;
   --color-danger-text: #A82525;        /* Fehlertext auf --color-danger-bg (6:1) */

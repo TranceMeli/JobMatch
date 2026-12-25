@@ -45,6 +45,7 @@ public class MatchingController(
         var own = await FindResponseAsync(UserId, category);
         if (own is null) return Invalid(QuestionnaireMissing);
 
+        var ownProfile = await ProfileDataAsync(UserId);
         var hidden = HiddenUserIds();
         var rated = db.Interests.Where(x => x.FromUserId == UserId).Select(x => x.JobId);
         var rows = await (
@@ -58,12 +59,14 @@ public class MatchingController(
         return Ok(rows
             .Select(x =>
             {
-                var score = matchingService.Calculate(own, ForJob(x.response, x.job));
+                var facts = MatchFacts.From(ownProfile, x.job);
+                var score = matchingService.Calculate(own, ForJob(x.response, x.job), facts);
                 return new MatchCandidateDto(
                     x.job.CompanyUserId, x.job.Id, x.Name, x.job.Title, x.job.Location, x.job.WorkModel, x.job.SalaryMin, x.job.SalaryMax,
-                    x.job.Skills, x.job.Tasks, category, score.Score, score.Reasons);
+                    x.job.Skills, x.job.Tasks, category, x.job.ExperienceLevel,
+                    score.Score, score.Reasons, score.Compared, score.Total, HintsFor(facts), ConflictsFor(score));
             })
-            .OrderByDescending(x => x.MatchScore)
+            .OrderBy(x => x.MustConflicts.Count > 0).ThenByDescending(x => x.MatchScore) // nicht erfülltes Muss ans Ende
             .ToList());
     }
 
@@ -92,12 +95,14 @@ public class MatchingController(
             {
                 var data = ParseObject(x.profile.Data);
                 var title = GetString(data, "desiredPosition");
-                var score = matchingService.Calculate(x.response, company);
+                var facts = MatchFacts.From(x.profile.Data, job);
+                var score = matchingService.Calculate(x.response, company, facts);
                 return new MatchCandidateDto(
                     x.profile.UserId, job.Id, x.profile.Name, title.Length > 0 ? title : job.JobType, GetString(data, "location"), null, null, null,
-                    GetStrings(data, "skills"), GetString(data, "bio"), job.JobType, score.Score, score.Reasons);
+                    GetStrings(data, "skills"), GetString(data, "bio"), job.JobType, null,
+                    score.Score, score.Reasons, score.Compared, score.Total, HintsFor(facts), ConflictsFor(score));
             })
-            .OrderByDescending(x => x.MatchScore)
+            .OrderBy(x => x.MustConflicts.Count > 0).ThenByDescending(x => x.MatchScore) // nicht erfülltes Muss ans Ende
             .ToList());
     }
 
@@ -140,7 +145,7 @@ public class MatchingController(
         var matched = request.Positive && await IsLikedByAsync(targetId, job.Id);
         if (matched && !wasPositive) await NotifyAsync(targetId, job);
 
-        var score = matched ? CalculateFor(own, other, job) : null;
+        var score = matched ? CalculateFor(own, other, job, await ProfileDataAsync(IsApplicant ? UserId : targetId)) : null;
         return Ok(new
         {
             matched,
@@ -169,6 +174,7 @@ public class MatchingController(
     [HttpGet("matches")]
     public async Task<IActionResult> GetMatches()
     {
+        var ownProfile = await ProfileDataAsync(UserId);
         var rows = await (
             from interest in OwnMatches()
             join profile in db.Profiles on interest.ToUserId equals profile.UserId
@@ -182,7 +188,7 @@ public class MatchingController(
         return Ok(rows
             .Select(x =>
             {
-                var score = CalculateFor(x.own, x.other, x.job);
+                var score = CalculateFor(x.own, x.other, x.job, IsApplicant ? ownProfile : x.profile.Data);
                 var data = ParseObject(x.profile.Data);
                 var title = IsApplicant ? x.job.Title : GetString(data, "desiredPosition");
                 var linkedIn = IsApplicant ? null : GetString(data, "linkedinUrl");
@@ -228,9 +234,10 @@ public class MatchingController(
         var other = await FindResponseAsync(targetUserId, job.JobType);
         if (own is null || other is null) return Missing("Für beide Seiten muss der Fragebogen beantwortet sein.");
 
+        var facts = MatchFacts.From(await ProfileDataAsync(IsApplicant ? UserId : targetUserId), job);
         var comparison = IsApplicant
-            ? matchingService.Compare(own, ForJob(other, job))
-            : matchingService.Compare(other, ForJob(own, job));
+            ? matchingService.Compare(own, ForJob(other, job), facts)
+            : matchingService.Compare(other, ForJob(own, job), facts);
 
         // Aus Sicht der aufrufenden Person: "ownAnswer" = eigene Antwort
         var items = comparison.Items
@@ -241,7 +248,9 @@ public class MatchingController(
                 ownAnswer = IsApplicant ? x.ApplicantAnswer : x.CompanyAnswer,
                 otherAnswer = IsApplicant ? x.CompanyAnswer : x.ApplicantAnswer,
                 x.Status,
-                x.Weight
+                x.Weight,
+                ownMust = IsApplicant ? x.ApplicantMust : x.CompanyMust,
+                otherMust = IsApplicant ? x.CompanyMust : x.ApplicantMust
             })
             .ToList();
 
@@ -262,6 +271,10 @@ public class MatchingController(
 
     private Task<QuestionnaireResponse?> FindResponseAsync(string userId, string jobType) =>
         db.QuestionnaireResponses.AsNoTracking().FirstOrDefaultAsync(x => x.UserId == userId && x.JobType == jobType);
+
+    /// <summary>Profilangaben als JSON; ohne Profil ein leeres Objekt.</summary>
+    private async Task<string> ProfileDataAsync(string userId) =>
+        await db.Profiles.Where(x => x.UserId == userId).Select(x => x.Data).FirstOrDefaultAsync() ?? "{}";
 
     /// <summary>Blockierungen wirken in beide Richtungen.</summary>
     private IQueryable<string> HiddenUserIds()
@@ -290,8 +303,39 @@ public class MatchingController(
 
     // ---- Score und Benachrichtigung ----
 
-    private MatchResult CalculateFor(QuestionnaireResponse own, QuestionnaireResponse other, JobPosting job) =>
-        IsApplicant ? matchingService.Calculate(own, ForJob(other, job)) : matchingService.Calculate(other, ForJob(own, job));
+    private MatchResult CalculateFor(QuestionnaireResponse own, QuestionnaireResponse other, JobPosting job, string applicantProfile)
+    {
+        var facts = MatchFacts.From(applicantProfile, job);
+        return IsApplicant
+            ? matchingService.Calculate(own, ForJob(other, job), facts)
+            : matchingService.Calculate(other, ForJob(own, job), facts);
+    }
+
+    /// <summary>Was bei den Eckdaten nicht ganz passt. Unternehmen erfahren vor einem Match nicht, wie hoch der Gehaltswunsch ist.</summary>
+    private List<string> HintsFor(MatchFacts facts)
+    {
+        var hints = new List<string>();
+        if (facts.Salary < 1)
+            hints.Add(IsApplicant
+                ? $"Dein Gehaltswunsch liegt {MatchFacts.Euro(facts.SalaryGap!.Value)} über der Spanne"
+                : facts.Salary > 0 ? "Das Gehalt passt nur teilweise" : "Das Gehalt passt nicht");
+        if (facts.Location < 1)
+            hints.Add(IsApplicant ? "Die Stelle ist nicht an deinem Standort" : "Der Standort weicht ab");
+        if (facts.Experience < 1)
+            hints.Add("Das Erfahrungslevel weicht ab");
+        return hints;
+    }
+
+    /// <summary>
+    /// Einzelne Antworten der Gegenseite bleiben bis zum Match verborgen. Ausnahme: das Arbeitsmodell steht in der Stelle.
+    /// </summary>
+    private List<MustConflictDto> ConflictsFor(MatchResult result) => result.Conflicts
+        .Select(x => new MustConflictDto(
+            x.Topic,
+            IsApplicant ? x.ApplicantMust : x.CompanyMust,
+            IsApplicant ? x.ApplicantAnswer : x.CompanyAnswer,
+            IsApplicant && x.Key == "workModel" ? x.CompanyAnswer : null))
+        .ToList();
 
     /// <summary>Beim Arbeitsmodell zählt die Angabe der Stelle, nicht die allgemeine Antwort im Fragebogen.</summary>
     private static QuestionnaireResponse ForJob(QuestionnaireResponse companyResponse, JobPosting job)

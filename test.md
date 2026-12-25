@@ -6,15 +6,15 @@
 
 | Ebene | Werkzeug | Tests | Ergebnis | Dauer |
 |---|---|---:|---|---:|
-| Backend – Unit | xUnit | 41 | ✅ alle bestanden | < 1 s |
-| Backend – Integration (echte API, SQLite) | xUnit + `WebApplicationFactory` | 33 | ✅ alle bestanden | ≈ 3 s |
+| Backend – Unit | xUnit | 70 | ✅ alle bestanden | < 1 s |
+| Backend – Integration (echte API, SQLite) | xUnit + `WebApplicationFactory` | 40 | ✅ alle bestanden | ≈ 3 s |
 | Backend – Sicherheit (echte API, SQLite) | xUnit + `WebApplicationFactory` | 70 | ✅ alle bestanden | ≈ 2 s |
-| Frontend – Komponenten | Vitest + React Testing Library (jsdom) | 80 | ✅ alle bestanden | ≈ 8 s |
+| Frontend – Komponenten | Vitest + React Testing Library (jsdom) | 85 | ✅ alle bestanden | ≈ 8 s |
 | Frontend – API-Client (`api.js`) | Vitest, axios gemockt | 16 | ✅ alle bestanden | < 1 s |
-| End-to-End (echter Browser) | Playwright + Microsoft Edge | 18 | ✅ alle bestanden | ≈ 40 s |
-| Barrierefreiheit (WCAG 2.2 AA) | axe-core in Playwright | 3 | ✅ 0 Verstöße auf 23 Ansichten | ≈ 20 s |
-| Ladezeit (Core Web Vitals) | Playwright, gedrosselt | 1 | ✅ LCP 1,97 s, CLS 0 | ≈ 15 s |
-| **Gesamt** | | **262** | **✅ 262 / 262** | |
+| End-to-End (echter Browser) | Playwright + Microsoft Edge | 19 | ✅ alle bestanden | ≈ 40 s |
+| Barrierefreiheit (WCAG 2.2 AA) | axe-core in Playwright | 3 | ✅ 0 Verstöße auf 25 Ansichten | ≈ 20 s |
+| Ladezeit (Core Web Vitals) | Playwright, gedrosselt | 1 | ✅ LCP 1,92 s, CLS 0 | ≈ 15 s |
+| **Gesamt** | | **304** | **✅ 304 / 304** | |
 | Statische Prüfung | ESLint (`npm run lint`) | – | ✅ 0 Fehler, 0 Warnungen | ≈ 3 s |
 | Secret-Scan | `scripts/secret-scan.mjs` | – | ✅ 0 Funde in Dateien, Git-Historie und Build | ≈ 4 s |
 | Schwachstellen-Scan, ausgelieferte Pakete | `npm audit`, NuGet | – | ✅ keine bekannt | ≈ 20 s |
@@ -60,11 +60,11 @@ Die End-to-End-Tests nutzen das installierte Microsoft Edge (`channel: 'msedge'`
 
 ---
 
-## 1. Backend – Unit-Tests (41)
+## 1. Backend – Unit-Tests (70)
 
 Projekt: `backend.Tests/Unit`
 
-### Matching (`MatchingServiceTests`, 11)
+### Matching (`MatchingServiceTests`, 23)
 
 | Test | Prüft | Ergebnis |
 |---|---|---|
@@ -78,6 +78,23 @@ Projekt: `backend.Tests/Unit`
 | Gemeinsame Themen in Freitexten erscheinen als Begründung | „Ihr legt beide Wert auf …“, höchstens 3 Gründe | ✅ |
 | Freitexte ohne gemeinsame Themen senken den Score | 15-%-Anteil wirkt | ✅ |
 | Score bleibt zwischen 0 und 100 | Grenzwerte | ✅ |
+| Breite Interessen und zusätzliche Angebote senken den Score nicht | gezählt wird, was gebraucht bzw. gewünscht ist | ✅ |
+| Benachbarte Antworten bekommen Teilpunkte | „Mischung aus beidem“, Hybrid zwischen Remote und Vor Ort | ✅ |
+| Neue Fragen wirken auf den Score (7 Fälle) | Startniveau, Arbeitszeiten, Reisen, Fehlerkultur, Aufgaben, Gehaltsstufen, Kundenkontakt | ✅ × 7 |
+| Vertragsart passt, wenn sie unter den angebotenen ist | Einzelwahl gegen Mehrfachwahl | ✅ |
+| Datenbasis zählt nur Kriterien mit Angaben beider Seiten | „x von y Kriterien verglichen“ | ✅ |
+| Muss wird nur bei echter Abweichung gemeldet | offene Antworten lösen nichts aus | ✅ |
+
+### Eckdaten aus Profil und Stelle (`MatchFactsTests`, 17)
+
+| Test | Prüft | Ergebnis |
+|---|---|---|
+| Gehalt zählt gegen das Ende der Spanne (4 Fälle) | in der Spanne, darunter, 20 % und weit darüber | ✅ × 4 |
+| Gehalt knapp über der Spanne passt nur teilweise | Teilpunkte und Abstand in Euro | ✅ |
+| Gehalt ohne vergleichbare Angabe zählt nicht (5 Fälle) | leer, Text, unplausibel, keine oder offene Spanne | ✅ × 5 |
+| Ort zählt nur, wenn man vor Ort sein muss (5 Fälle) | Schreibweise, Postleitzahl, Remote | ✅ × 5 |
+| Skills und Erfahrung kennen Teilpunkte | Anteil der gesuchten Skills, Abstand der Level | ✅ |
+| Eckdaten stehen im Abgleich und senken bei Abweichung den Score | eigener Abschnitt am Anfang | ✅ |
 
 ### Abgleich und Spiegelfragen (`MatchingComparisonTests`, 4)
 
@@ -86,7 +103,7 @@ Projekt: `backend.Tests/Unit`
 | Einstufung passt / teilweise / weicht ab / offen | Technologien, Werkzeuge, Deutschniveau, Meetings im Vergleich | ✅ |
 | Zählung und beide Antworten | Summe der Stufen = Anzahl der Kriterien, Antworten beider Seiten lesbar | ✅ |
 | Score im Vergleich = Match-Score | beide Wege liefern dieselbe Zahl | ✅ |
-| Spiegelfragen positionsgleich | 37 Paare, gleiche Kategorie, Freitext nur gegen Freitext | ✅ |
+| Spiegelfragen positionsgleich | 45 Paare, gleiche Kategorie, Freitext nur gegen Freitext | ✅ |
 
 ### Themenerkennung in Freitexten (`TextThemesTests`, 5)
 
@@ -102,7 +119,7 @@ Projekt: `backend.Tests/Unit`
 
 | Test | Ergebnis |
 |---|---|
-| Beide Seiten haben 37 Fragen | ✅ |
+| Beide Seiten haben 45 Fragen | ✅ |
 | Schlüssel sind pro Seite eindeutig | ✅ |
 | Jede Auswahlfrage hat eine Gegenfrage auf der anderen Seite | ✅ |
 | Kategorien sind auf beiden Seiten gleich und gleich sortiert | ✅ |
@@ -116,7 +133,7 @@ Projekt: `backend.Tests/Unit`
 | Schreibweise der Kategorie wird auf den Katalognamen gebracht (3 Fälle) | ✅ × 3 |
 | Unbekannte Jobkategorie wird abgelehnt | ✅ |
 
-## 2. Backend – Integrationstests (33)
+## 2. Backend – Integrationstests (40)
 
 Projekt: `backend.Tests/Integration`. Die echte API läuft im Speicher mit eigener SQLite-Datei und Test-Schlüssel.
 
@@ -129,22 +146,25 @@ Projekt: `backend.Tests/Integration`. Die echte API läuft im Speicher mit eigen
 | Registrierung mit vorhandener E-Mail | 400 | ✅ |
 | CORS | nur konfigurierte Origins erhalten `Access-Control-Allow-Origin` | ✅ |
 | **Production:** keine Demo-Konten | Seeder läuft nur in Development | ✅ |
-| Fragebogen liefert 37 Fragen mit Kategorie und Skalenbeschriftung | API-Vertrag | ✅ |
+| Fragebogen liefert 45 Fragen mit Kategorie und Skalenbeschriftung | API-Vertrag | ✅ |
 | Fehlende Pflichtantwort | 400 mit Fragetext in der Meldung | ✅ |
 | Ungültige optionale Antworten (3 Fälle: 7 Bürotage, Skala 9, Text statt Liste) | 400 | ✅ ✅ ✅ |
+| Ungültige Muss-Kriterien (4 Fälle) | mehr als drei, Freitext, unbekannte oder unbeantwortete Frage → 400 | ✅ × 4 |
 | Gültige Antworten speichern und laden | Werte kommen unverändert zurück | ✅ |
 | Swipe, Rückgängig und Match | Score und Gründe; Passen → Rückgängig (204) → Karte wieder da; beide Interesse → Match mit freigeschalteter E-Mail; Rückgängig nach Match → 409 | ✅ |
 | Interesse am eigenen Profil | 400 | ✅ |
-| Spiegelfragen liefern 37 Paare in 7 Kategorien | beide Formulierungen unterschiedlich, gleiche Kategorie | ✅ |
+| Spiegelfragen liefern 45 Paare in 7 Kategorien | beide Formulierungen unterschiedlich, gleiche Kategorie | ✅ |
 | Spiegelfragen ohne Anmeldung / unbekannte Jobkategorie | 401 / 404 | ✅ ✅ |
 | Vergleich Frage für Frage nur nach gegenseitigem Match | ohne Match und bei einseitigem Interesse 404, danach lesbar aus eigener Sicht (eigene und fremde Antwort vertauscht), gleicher Score auf beiden Seiten | ✅ |
 | Vergleich ohne Anmeldung | 401 | ✅ |
 | **Production:** Registrierung klappt, Test-Postfach ist nicht erreichbar | Rollen werden überall angelegt, das Postfach nur in Development | ✅ |
 | Stelle anlegen, bearbeiten und pausieren | Eckdaten und Status kommen vollständig zurück | ✅ |
-| Ungültige Stellenangaben (7 Fälle) | 400 mit Hinweis zu Titel, Kategorie, Standort, Arbeitsmodell, Gehalt, Aufgaben | ✅ × 7 |
+| Ungültige Stellenangaben (8 Fälle) | 400 mit Hinweis zu Titel, Kategorie, Standort, Arbeitsmodell, Gehalt, Aufgaben, Erfahrungslevel | ✅ × 8 |
 | Bewerber dürfen keine Stellen anlegen | Rolle „Company“ nötig | ✅ |
 | Fremde Stellen | lassen sich weder ändern noch für Bewertungen nutzen | ✅ |
 | Matching läuft pro Stelle | auch in einer Kategorie mit Schrägstrich (UX/UI Designer) | ✅ |
+| Karte zeigt Datenbasis und Eckdaten, ohne den Gehaltswunsch zu verraten | das Unternehmen sieht vor dem Match keinen Betrag, danach schon | ✅ |
+| Nicht erfülltes Muss | Karte steht am Ende, beide Seiten sehen das Thema, aber nicht die Antwort der Gegenseite | ✅ |
 | Pausierte Stellen | unsichtbar und nicht bewertbar | ✅ |
 
 ## 3. Backend – Sicherheitstests (70)
@@ -251,7 +271,7 @@ Datei: `frontend/src/api.test.js`. axios ist gemockt, damit sich jede einzelne A
 | Nicht erreichbarer Server wird mit `status: null` gekennzeichnet | ✅ |
 | Jobkategorien (auch mit Schrägstrich) sowie Ziel und Stelle beim Abgleich werden in der URL kodiert (3 Tests) | ✅ × 3 |
 
-## 5. Frontend – Komponententests (80)
+## 5. Frontend – Komponententests (85)
 
 Die API ist gemockt, die Komponenten laufen echt in jsdom. Bedienung wie ein Mensch über `user-event`, Abfragen bevorzugt über Rollen und Labels, also so, wie Screenreader die Seite sehen.
 
@@ -260,15 +280,15 @@ Die API ist gemockt, die Komponenten laufen echt in jsdom. Bedienung wie ein Men
 | `App.test.jsx` | 7 | Unternehmen ohne Stelle landen bei „Eure Stellen“; Bestätigungslink wird genau einmal eingelöst; Einstieg nach der Anmeldung: neue Konten zuerst zum Profil, dann Jobkategorie, dann Karten; „Mein Profil“ ohne Profil zeigt das Formular | ✅ 7/7 |
 | `AuthForm.test.jsx` | 11 | Registrierung als Unternehmen; unbestätigte Adresse führt zur Bestätigung; Passwortregeln der API; „Passwort vergessen?“ übernimmt die Adresse; Labels mit Feldern verknüpft; Fehler am Feld mit `aria-invalid` und Fokus; 401 → „E-Mail oder Passwort stimmt nicht“; Server nicht erreichbar; Enter sendet ab; Registrierung prüft Name und Passwortlänge; 429 nennt die Wartezeit | ✅ 11/11 |
 | `Navigation.test.jsx` | 9 | Unternehmen sehen zusätzlich „Stellen“; „Daten und Konto“ im Kontomenü; Navbar: 3 Bereiche, `aria-current`, Zähler; Kontomenü öffnet, fokussiert, schließt mit Escape, meldet ab; Handy: 4 Tabs; Footer-Links; Swipe-Buttons mit Text, Tastenkürzeln und ohne „Super Like“ | ✅ 9/9 |
-| `Questionnaire.test.jsx` | 8 | Schritte pro Kategorie mit Fortschritt; Pflichtfrage blockiert „Weiter“; Fokus auf neuer Schrittüberschrift; Skalenbeschriftung; Speichern sendet alle Antworten; Hinweis zu sensiblen Daten; Übersicht gruppiert, „x offen“, Filter „Offen“, API-Hinweis | ✅ 8/8 |
-| `SwipeScreen.test.jsx` | 8 | Zwei Stellen desselben Unternehmens sind zwei Karten; Bewerber pro Stelle; Melden und Blockieren von der Karte aus; Karte mit Score und Position; ohne Profile keine Aktionen; Ladefehler als Hinweis; Pfeil links → Passen → Rückgängig; Match im Kartenbereich mit Fokus, ohne Rückgängig | ✅ 8/8 |
+| `Questionnaire.test.jsx` | 11 | Schnellstart nur mit Pflichtfragen oder alle Fragen; höchstens drei Muss und nur für beantwortete Fragen; Schritte pro Kategorie mit Fortschritt; Pflichtfrage blockiert „Weiter“; Fokus auf neuer Schrittüberschrift; Skalenbeschriftung; Speichern sendet alle Antworten; Hinweis zu sensiblen Daten; Übersicht gruppiert, „x offen“, Filter „Offen“, API-Hinweis | ✅ 11/11 |
+| `SwipeScreen.test.jsx` | 9 | Datenbasis, Hinweise und nicht erfüllte Muss; Zwei Stellen desselben Unternehmens sind zwei Karten; Bewerber pro Stelle; Melden und Blockieren von der Karte aus; Karte mit Score und Position; ohne Profile keine Aktionen; Ladefehler als Hinweis; Pfeil links → Passen → Rückgängig; Match im Kartenbereich mit Fokus, ohne Rückgängig | ✅ 9/9 |
 | `LegalPage.test.jsx` | 3 | Datenschutz nennt Cookie, Matching und Rechte; Impressum nach § 5 DDG; „Zurück“ | ✅ 3/3 |
 | `ProfileForm.test.jsx` | 9 | Bewerber- und Unternehmensvariante: alle Labels mit Feldern verknüpft, Auswahlgruppen über ihr Label benannt, Gehaltsspanne mit eigenen Feldnamen; leerer Name (auch nur Leerzeichen) → Fehler am Feld mit `aria-invalid`, Beschreibung und Fokus; Speichern übergibt Text-, Auswahl-, Mehrfachauswahl- und Tag-Felder; vorhandene Werte vorbelegt, Tag per „… entfernen“ löschbar | ✅ 9/9 |
-| `MirrorAndComparison.test.jsx` | 7 | Spiegelfragen: eigene Frage neben Gegenfrage, Pflichtfrage markiert, Perspektive und Kategorie wechseln, Ladefehler; Abgleich: Score, beide Antworten, Status mit Text statt nur Farbe, Filter „Nur Abweichungen“, Fehlermeldung ohne Match, „Zurück“ | ✅ 7/7 |
+| `MirrorAndComparison.test.jsx` | 8 | Spiegelfragen: eigene Frage neben Gegenfrage, Pflichtfrage markiert, Perspektive und Kategorie wechseln, Ladefehler; Abgleich: Score, beide Antworten, Status mit Text statt nur Farbe, Filter „Nur Abweichungen“, Fehlermeldung ohne Match, Eckdaten zuerst und Muss gekennzeichnet; „Zurück“ | ✅ 8/8 |
 | `JobTypeSelect.test.jsx` | 6 | Alle Kategorien mit Beschreibung; beantwortete gekennzeichnet; Ladefehler; Überschrift je Rolle; Auswahl als `aria-pressed`; „Fragen beantworten“ übergibt die Kategorie; komplett per Tastatur bedienbar | ✅ 6/6 |
 | `AccountAndJobs.test.jsx` | 12 | Bestätigungslink und neues Passwort; Test-Postfach; Benachrichtigung; Konto löschen erst mit Passwort; Blockierung aufheben; Stellen anlegen, prüfen und pausieren; neue Matches hervorheben; Blockieren erst nach Rückfrage | ✅ 12/12 |
 
-## 6. End-to-End-Tests (18) mit Screenshots
+## 6. End-to-End-Tests (19) mit Screenshots
 
 Playwright startet Backend und Frontend selbst, legt eine frische Datenbank an und füllt die Fragebögen beider Demo-Konten über die API. Danach laufen die Abläufe in Edge.
 
@@ -285,13 +305,14 @@ Playwright startet Backend und Frontend selbst, legt eine frische Datenbank an u
 | 8 | Abgleich: Antworten Frage für Frage, nur Abweichungen filtern | ✅ |
 | 9 | Spiegelfragen: beide Perspektiven pro Kategorie | ✅ |
 | 10 | Handy: Tab-Leiste, kein waagerechtes Scrollen, Fußleiste frei | ✅ |
-| 11 | Registrierung: Konto, E-Mail-Bestätigung, Profil, Jobkategorie, 7 Fragebogen-Schritte, erste Karte; nach dem Neuladen weiter angemeldet | ✅ |
-| 12 | Nur Tastatur: Login, Interesse zeigen, Match, Abgleich, Fragebogen ändern und speichern; sichtbarer Fokusring auf jedem Ziel | ✅ |
-| 13 | Reduzierte Bewegung: Karten springen, statt zu fliegen | ✅ |
-| 14 | Normale Bewegung: Karten fliegen sichtbar weg (Gegenprobe) | ✅ |
-| 15 | Passwort vergessen: neues Passwort über den Link aus dem Test-Postfach | ✅ |
-| 16 | Unternehmen: Registrierung, erste Stelle, Fragebogen, Match, Link aus der E-Mail, Melden und Blockieren | ✅ |
-| 17 | Daten und Konto: Benachrichtigung, Export und Löschen | ✅ |
+| 11 | Registrierung: Konto, E-Mail-Bestätigung, Profil, Jobkategorie, Schnellstart mit 11 Pflichtfragen und einem Muss, erste Karte; nach dem Neuladen weiter angemeldet | ✅ |
+| 12 | Nur Tastatur: Login, Interesse zeigen, Match und Abgleich; sichtbarer Fokusring auf jedem Ziel | ✅ |
+| 13 | Nur Tastatur: Fragebogen ändern, Muss setzen und speichern | ✅ |
+| 14 | Reduzierte Bewegung: Karten springen, statt zu fliegen | ✅ |
+| 15 | Normale Bewegung: Karten fliegen sichtbar weg (Gegenprobe) | ✅ |
+| 16 | Passwort vergessen: neues Passwort über den Link aus dem Test-Postfach | ✅ |
+| 17 | Unternehmen: Registrierung, erste Stelle, Fragebogen, Karte mit Gehaltshinweis und nicht erfülltem Muss, Match, Link aus der E-Mail, Melden und Blockieren | ✅ |
+| 18 | Daten und Konto: Benachrichtigung, Export und Löschen | ✅ |
 
 ### Login mit falschem Passwort
 Die Fehlermeldung steht am Passwortfeld, nennt eine Lösung, und der Fokus springt dorthin.
@@ -351,6 +372,10 @@ Jede Frage steht mit ihrer Gegenfrage nebeneinander, wählbar aus Sicht von Bewe
 
 <img src="docs/test-screenshots/11-mobil-tab-leiste.png" alt="Handyansicht" width="300" />
 
+### Einstieg in den Fragebogen
+
+![Schnellstart](docs/test-screenshots/21-schnellstart.png)
+
 ### Registrierung als Unternehmen
 
 ![Registrierung](docs/test-screenshots/14-registrierung-unternehmen.png)
@@ -361,7 +386,7 @@ Jede Frage steht mit ihrer Gegenfrage nebeneinander, wählbar aus Sicht von Bewe
 
 ![Eure Stellen](docs/test-screenshots/16-eure-stellen.png)
 
-### Karte mit Stelle
+### Karte mit Gehaltshinweis und nicht erfülltem Muss
 
 ![Karte mit Stelle](docs/test-screenshots/17-karte-mit-stelle.png)
 
@@ -388,7 +413,7 @@ Datei: `frontend/e2e/quality.spec.js`. Geprüft wird der Produktions-Build.
 | Fragebogen, Antworten und Spiegelfragen | axe auf allen drei Ansichten | ✅ |
 | Ladezeit der Startseite | LCP < 2,5 s und CLS < 0,1; Median aus drei Messungen mit vierfach gedrosselter CPU und langsamem 4G | ✅ |
 
-Die übrigen 14 Ansichten (z. B. Swipe-Karte, Stelle anlegen, Melden, Daten und Konto) prüft axe direkt in den End-to-End-Abläufen. axe findet nur einen Teil aller Barrieren und ersetzt keinen Test mit Screenreader.
+Die übrigen 16 Ansichten (z. B. Swipe-Karte, Stelle anlegen, Melden, Daten und Konto) prüft axe direkt in den End-to-End-Abläufen. axe findet nur einen Teil aller Barrieren und ersetzt keinen Test mit Screenreader.
 
 ## Was (noch) nicht abgedeckt ist
 

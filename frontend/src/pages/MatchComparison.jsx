@@ -3,7 +3,7 @@ import { getComparison } from '../api'
 
 const STATUS = {
   match: { label: 'Passt', symbol: '✓', bg: 'var(--color-success-bg)', color: '#1E694A' },
-  partial: { label: 'Teilweise', symbol: '–', bg: '#FDEBD0', color: '#7A4100' },
+  partial: { label: 'Teilweise', symbol: '–', bg: 'var(--color-warning-bg)', color: 'var(--color-warning-text)' },
   mismatch: { label: 'Weicht ab', symbol: '✕', bg: 'var(--color-danger-bg)', color: 'var(--color-danger-text)' },
   open: { label: 'Offen', symbol: '?', bg: 'var(--color-bg)', color: 'var(--color-text-secondary)' },
 }
@@ -27,6 +27,8 @@ const styles = {
   toggle: { minHeight: '44px', padding: '0 18px', borderRadius: '8px', border: '1px solid var(--color-accent-hover)', fontSize: 'var(--text-base)', fontWeight: '600', marginBottom: '14px' },
   catHead: { background: 'var(--color-section-head)', padding: '10px 14px', borderRadius: '8px', fontWeight: '700', margin: '14px 0 0', fontSize: 'var(--text-base)' },
   row: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '8px 16px', overflowWrap: 'anywhere', padding: '12px 14px', borderBottom: '1px solid var(--color-border)', fontSize: 'var(--text-base)', lineHeight: '1.45' },
+  hint: { fontWeight: '400', color: 'var(--color-text-secondary)', fontSize: 'var(--text-sm)', marginLeft: '8px' },
+  must: { display: 'block', fontSize: 'var(--text-xs)', fontWeight: '600', color: 'var(--color-text-secondary)' },
   label: { fontSize: 'var(--text-xs)', fontWeight: '700', color: 'var(--color-text-muted)', display: 'block' },
   themes: { marginTop: '16px', padding: '12px 14px', borderRadius: '10px', background: 'var(--color-chip-bg)', fontSize: 'var(--text-base)' },
   error: { padding: '12px', borderRadius: 'var(--radius)', border: '1px solid var(--color-danger)', background: 'var(--color-danger-bg)', color: 'var(--color-danger-text)' },
@@ -68,8 +70,8 @@ export default function MatchComparison({ match, onBack }) {
         <button type="button" style={styles.back} onClick={onBack}>← Zurück zu den Matches</button>
         <h1 style={styles.title}>Dein Abgleich mit {match.name}</h1>
         <p style={styles.lead}>
-          Jede Zeile ist ein Fragenpaar: deine Antwort neben der Antwort der Gegenseite. Fragen, die eine Seite
-          offen lässt, zählen nicht.
+          Oben stehen die Eckdaten aus Profil und Stelle, darunter die Fragenpaare: deine Antwort neben der Antwort
+          der Gegenseite. Was eine Seite offen lässt, zählt nicht.
         </p>
 
         {error && <div role="alert" style={styles.error}>{error}</div>}
@@ -100,10 +102,14 @@ export default function MatchComparison({ match, onBack }) {
 
             {categories.map((category) => (
               <section key={category} aria-label={category}>
-                <h2 style={styles.catHead}>{category}</h2>
+                <h2 style={styles.catHead}>{category}{category === 'Eckdaten' && <span style={styles.hint}>aus Profil und Stelle</span>}</h2>
                 {shown.filter((i) => i.category === category).map((item) => (
                   <div key={item.topic} style={styles.row}>
-                    <div style={{ fontWeight: 600 }}>{item.topic}</div>
+                    <div style={{ fontWeight: 600 }}>
+                      {item.topic}
+                      {item.ownMust && <span style={styles.must}>Muss für dich</span>}
+                      {item.otherMust && <span style={styles.must}>Muss für {match.name}</span>}
+                    </div>
                     <div><span style={styles.label}>Du</span>{item.ownAnswer || '–'}</div>
                     <div><span style={styles.label}>{match.name}</span>{item.otherAnswer || '–'}</div>
                     <div><Badge status={item.status} /></div>

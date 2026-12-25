@@ -32,6 +32,7 @@ public static class CompanyProfileSeed
         WorkModel = "Hybrid",
         SalaryMin = 42000,
         SalaryMax = 48000,
+        ExperienceLevel = "Junior",
         Skills = ["React", "TypeScript", "Node.js"],
         Tasks = "Du entwickelst Oberflächen mit React und lernst im Produktteam mit festen Mentoren.",
         CreatedAt = DateTime.UtcNow,

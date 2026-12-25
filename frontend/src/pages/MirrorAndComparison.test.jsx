@@ -62,15 +62,16 @@ describe('MirrorQuestions', () => {
 
 const comparison = {
   score: 83,
-  matching: 1,
+  matching: 2,
   partial: 1,
   differing: 1,
   open: 0,
   commonThemes: ['Mentoring'],
   items: [
+    { category: 'Eckdaten', topic: 'Gehalt', ownAnswer: '45.000 €', otherAnswer: '42.000–48.000 €', status: 'match', weight: 12 },
     { category: 'Technik', topic: 'Technologien', ownAnswer: 'React', otherAnswer: 'React, Vue', status: 'match', weight: 17 },
     { category: 'Technik', topic: 'Werkzeuge', ownAnswer: 'Git', otherAnswer: 'Git, Docker', status: 'partial', weight: 4 },
-    { category: 'Rahmenbedingungen', topic: 'Deutschniveau', ownAnswer: 'B1', otherAnswer: 'B2', status: 'mismatch', weight: 5 },
+    { category: 'Rahmenbedingungen', topic: 'Deutschniveau', ownAnswer: 'B1', otherAnswer: 'B2', status: 'mismatch', weight: 5, ownMust: false, otherMust: true },
   ],
 }
 
@@ -88,11 +89,22 @@ describe('MatchComparison', () => {
     expect(await screen.findByText('83 % Match')).toBeInTheDocument()
     expect(getComparison).toHaveBeenCalledWith('u1', 7)
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Dein Abgleich mit TechBau GmbH')
-    expect(screen.getByText('Passt')).toBeInTheDocument()
+    expect(screen.getAllByText('Passt')).toHaveLength(2)
     expect(screen.getByText('Teilweise')).toBeInTheDocument()
     expect(screen.getByText('Weicht ab')).toBeInTheDocument()
     expect(screen.getByText('React, Vue')).toBeInTheDocument()
     expect(screen.getByText(/Mentoring\. Sie fließen/)).toBeInTheDocument()
+  })
+
+  it('beginnt mit den Eckdaten aus Profil und Stelle und kennzeichnet Muss-Kriterien', async () => {
+    render(<MatchComparison match={match} onBack={vi.fn()} />)
+
+    const facts = await screen.findByRole('region', { name: /Eckdaten/ })
+    expect(screen.getAllByRole('region')[0]).toBe(facts)
+    expect(facts).toHaveTextContent('aus Profil und Stelle')
+    expect(facts).toHaveTextContent('42.000–48.000 €')
+    expect(screen.getByText('Muss für TechBau GmbH')).toBeInTheDocument()
+    expect(screen.queryByText('Muss für dich')).not.toBeInTheDocument()
   })
 
   it('zeigt mit dem Schalter nur Abweichungen', async () => {

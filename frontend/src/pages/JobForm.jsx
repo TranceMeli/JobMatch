@@ -6,7 +6,8 @@ import { Field, FieldError } from '../components/Form'
 import { buttons, form } from '../components/formStyles'
 
 const WORK_MODELS = ['Remote', 'Hybrid', 'Vor Ort']
-const EMPTY = { title: '', jobType: '', location: '', workModel: '', salaryMin: '', salaryMax: '', skills: [], tasks: '' }
+const EXPERIENCE_LEVELS = ['Junior', 'Mid', 'Senior', 'Lead']
+const EMPTY = { title: '', jobType: '', location: '', workModel: '', salaryMin: '', salaryMax: '', experienceLevel: '', skills: [], tasks: '' }
 
 const toNumber = (value) => (value === '' || value == null ? null : Math.round(Number(value)))
 
@@ -57,8 +58,8 @@ export default function JobForm({ job, onSaved, onCancel }) {
     }
 
     setSaving(true)
-    const { title, jobType, location, workModel, skills, tasks } = values
-    const data = { title, jobType, location, workModel, skills, tasks, salaryMin: toNumber(values.salaryMin), salaryMax: toNumber(values.salaryMax) }
+    const { title, jobType, location, workModel, skills, tasks, experienceLevel } = values
+    const data = { title, jobType, location, workModel, skills, tasks, experienceLevel: experienceLevel || null, salaryMin: toNumber(values.salaryMin), salaryMax: toNumber(values.salaryMax) }
     try {
       onSaved(job ? await updateJob(job.id, data) : await createJob(data))
     } catch (err) {
@@ -100,6 +101,11 @@ export default function JobForm({ job, onSaved, onCancel }) {
         <div style={{ display: 'flex', gap: '10px' }}>
           {field('salaryMin', 'Gehalt von (€ / Jahr)', { type: 'number', min: 0, step: 1000, placeholder: 'z.B. 42000' })}
           {field('salaryMax', 'Gehalt bis (€ / Jahr)', { type: 'number', min: 0, step: 1000, placeholder: 'z.B. 48000' })}
+        </div>
+
+        <div style={form.group}>
+          <div id="job-experience-label" style={form.label}>Erfahrungslevel</div>
+          <ToggleGroup options={EXPERIENCE_LEVELS} value={values.experienceLevel || ''} onChange={(v) => update('experienceLevel', v)} labelledBy="job-experience-label" />
         </div>
 
         <div style={form.group}>

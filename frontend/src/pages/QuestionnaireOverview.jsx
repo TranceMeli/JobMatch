@@ -130,6 +130,7 @@ const styles = {
     lineHeight: '1.6',
     whiteSpace: 'pre-wrap',
   },
+  must: { display: 'inline-block', padding: '2px 10px', borderRadius: '6px', background: 'var(--color-nav-bg)', color: '#fff', fontSize: 'var(--text-xs)', fontWeight: '600' },
   chip: {
     display: 'inline-block',
     padding: '1px 9px',
@@ -312,6 +313,7 @@ export default function QuestionnaireOverview({
   }
 
   const isApplicant = role === 'User'
+  const mustHaves = answers.mustHaves || []
   const answeredCount = questions.filter((q) => isAnswered(answers[q.key])).length
   const openCount = questions.length - answeredCount
 
@@ -353,7 +355,7 @@ export default function QuestionnaireOverview({
           {updatedAt && ` · zuletzt geändert am ${new Date(updatedAt).toLocaleDateString('de-DE')}`}
         </div>
         <div style={styles.weighting}>
-          Auswahlfragen bestimmen 85 % des Match-Scores, persönliche Fragen 15 %. Offene Fragen werden beim Matching übersprungen.
+          Auswahlfragen bestimmen zusammen mit den Eckdaten aus {isApplicant ? 'deinem Profil' : 'der Stelle'} 85 % des Match-Scores, persönliche Fragen 15 %. Offene Fragen werden beim Matching übersprungen.
           {onMirror && (
             <>
               {' '}
@@ -451,6 +453,9 @@ export default function QuestionnaireOverview({
                         <div style={styles.question}>{question.text}</div>
                         <div style={styles.answer}>
                           <Answer question={question} value={answers[question.key]} />
+                          {mustHaves.includes(question.key) && (
+                            <span style={styles.must}>{isApplicant ? 'Muss für mich' : 'Muss für uns'}</span>
+                          )}
                         </div>
                       </div>
                     ))}

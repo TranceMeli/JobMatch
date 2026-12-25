@@ -61,7 +61,7 @@ public class AccountController(AppDbContext db, UserManager<ApplicationUser> use
             profil = profile is null ? null : new { name = profile.Name, angaben = JsonSerializer.Deserialize<JsonElement>(profile.Data), geaendertAm = profile.UpdatedAt },
             frageboegen = responses.Select(r => new { jobkategorie = r.JobType, antworten = JsonSerializer.Deserialize<JsonElement>(r.AnswersJson), geaendertAm = r.UpdatedAt }),
             stellen = await db.JobPostings.AsNoTracking().Where(x => x.CompanyUserId == UserId)
-                .Select(x => new { x.Title, x.JobType, x.Location, x.WorkModel, x.SalaryMin, x.SalaryMax, x.Skills, x.Tasks, x.IsActive, x.CreatedAt })
+                .Select(x => new { x.Title, x.JobType, x.Location, x.WorkModel, x.SalaryMin, x.SalaryMax, x.Skills, x.Tasks, x.ExperienceLevel, x.IsActive, x.CreatedAt })
                 .ToListAsync(),
             bewertungen = ratings,
             blockiert = await db.Blocks.AsNoTracking().Where(x => x.BlockerId == UserId)

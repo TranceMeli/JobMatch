@@ -167,6 +167,9 @@ public class QuestionnaireController : ControllerBase
             }
         }
 
+        if (ValidateMustHaves(answers, definitions) is { } mustError)
+            return BadRequest(new { error = mustError });
+
         var normalizedJobType = QuestionnaireCatalog.Normalize(jobType);
 
         var response = await _db.QuestionnaireResponses
@@ -188,5 +191,29 @@ public class QuestionnaireController : ControllerBase
         await _db.SaveChangesAsync();
 
         return Ok(new QuestionnaireResponseSummaryDto(response.JobType, response.UpdatedAt));
+    }
+
+    /// <summary>„Muss“ gibt es nur für beantwortete Auswahl- und Skalenfragen, höchstens drei.</summary>
+    private static string? ValidateMustHaves(JsonElement answers, IReadOnlyList<QuestionnaireCatalog.QuestionDefinition> definitions)
+    {
+        if (!answers.TryGetProperty(QuestionnaireCatalog.MustHavesKey, out var element)) return null;
+        if (element.ValueKind != JsonValueKind.Array || element.EnumerateArray().Any(x => x.ValueKind != JsonValueKind.String))
+            return "Die Muss-Kriterien sind ungültig.";
+
+        var keys = element.EnumerateArray().Select(x => x.GetString()!).ToList();
+        if (keys.Distinct().Count() > QuestionnaireCatalog.MaxMustHaves)
+            return $"Du kannst höchstens {QuestionnaireCatalog.MaxMustHaves} Antworten als Muss markieren.";
+
+        foreach (var key in keys)
+        {
+            var question = definitions.FirstOrDefault(x => x.Key == key && x.Type != "text");
+            if (question is null) return "Diese Frage kann kein Muss sein.";
+            if (!answers.TryGetProperty(key, out var answer) || answer.ValueKind == JsonValueKind.Null ||
+                (answer.ValueKind == JsonValueKind.String && string.IsNullOrWhiteSpace(answer.GetString())) ||
+                (answer.ValueKind == JsonValueKind.Array && answer.GetArrayLength() == 0))
+                return $"Beantworte zuerst die Frage '{question.Text}', bevor du sie als Muss markierst.";
+        }
+
+        return null;
     }
 }

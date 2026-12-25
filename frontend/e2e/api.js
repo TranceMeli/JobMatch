@@ -23,13 +23,13 @@ export async function mailLink(email) {
 }
 
 /** Legt ein bestätigtes Konto an und meldet es an. Mit `companyName` ein Unternehmen, sonst eine Bewerberin mit Profil. */
-export async function createAccount({ email, password, name, companyName }) {
+export async function createAccount({ email, password, name, companyName, profile }) {
   const [firstName, lastName] = name.split(' ')
   await api('/api/auth/register', { body: { firstName, lastName, email, password, companyName, accountType: companyName ? 'company' : 'applicant' } })
   const params = new URLSearchParams((await mailLink(email)).split('?')[1])
   await api('/api/auth/confirm-email', { body: { userId: params.get('uid'), token: params.get('token') } })
   const session = await api('/api/auth/login', { body: { email, password } })
-  if (!companyName) await api('/api/profile', { token: session.accessToken, body: { name } })
+  if (!companyName) await api('/api/profile', { token: session.accessToken, body: { name, ...profile } })
   return { token: session.accessToken, userId: session.userId }
 }
 

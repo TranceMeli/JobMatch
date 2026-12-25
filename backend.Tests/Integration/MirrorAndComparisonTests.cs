@@ -13,14 +13,14 @@ public class MirrorAndComparisonTests : IClassFixture<JobMatchFactory>
     public MirrorAndComparisonTests(JobMatchFactory factory) => _factory = factory;
 
     [Fact]
-    public async Task Spiegelfragen_liefern_37_Paare_in_7_Kategorien_mit_beiden_Formulierungen()
+    public async Task Spiegelfragen_liefern_45_Paare_in_7_Kategorien_mit_beiden_Formulierungen()
     {
         var client = _factory.CreateHttpsClient();
         await client.LoginAsync(UserEmail, UserPassword);
 
         var pairs = (await client.GetJsonAsync($"/api/questionnaires/{Job}/mirror")).EnumerateArray().ToList();
 
-        Assert.Equal(37, pairs.Count);
+        Assert.Equal(45, pairs.Count);
         Assert.Equal(7, pairs.Select(p => p.GetProperty("category").GetString()).Distinct().Count());
         Assert.All(pairs, p =>
         {

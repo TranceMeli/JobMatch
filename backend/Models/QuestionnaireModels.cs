@@ -35,8 +35,22 @@ public record MatchCandidateDto(
     IReadOnlyList<string> Tags,
     string Description,
     string JobType,
+    string? ExperienceLevel,
     int MatchScore,
-    IReadOnlyList<string> MatchReasons);
+    IReadOnlyList<string> MatchReasons,
+    int ComparedCriteria,
+    int TotalCriteria,
+    IReadOnlyList<string> Hints,
+    IReadOnlyList<MustConflictDto> MustConflicts);
+
+/// <summary>Nicht erfülltes Muss aus Sicht der aufrufenden Person.</summary>
+/// <param name="OwnMust">true: eigenes Muss, false: Muss der Gegenseite</param>
+/// <param name="OtherAnswer">Vor einem Match nur, was ohnehin in der Stelle steht, sonst null</param>
+public record MustConflictDto(
+    string Topic,
+    bool OwnMust,
+    string? OwnAnswer,
+    string? OtherAnswer);
 
 public record MatchDto(
     string UserId,

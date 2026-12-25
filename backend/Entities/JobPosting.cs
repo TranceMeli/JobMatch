@@ -11,6 +11,7 @@ public class JobPosting
     public string WorkModel { get; set; } = string.Empty;
     public int? SalaryMin { get; set; }
     public int? SalaryMax { get; set; }
+    public string? ExperienceLevel { get; set; }
     public List<string> Skills { get; set; } = [];
     public string Tasks { get; set; } = string.Empty;
 

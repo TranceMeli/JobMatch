@@ -25,7 +25,7 @@ The left column shows the job seeker's view, the right column the company's view
     <td><img src="frontend/src/assets/screenshots/questions_screen_company.jpeg" alt="Company questionnaire answers" /></td>
   </tr>
   <tr>
-    <td colspan="2" align="center"><sub>Answer overview: 37 questions grouped into categories, with filters and collapsible sections</sub></td>
+    <td colspan="2" align="center"><sub>Answer overview: 45 questions grouped into categories, with filters and collapsible sections</sub></td>
   </tr>
   <tr>
     <td><img src="frontend/src/assets/screenshots/match_screen_1.jpeg" alt="Job seeker swiping a matching company" /></td>
@@ -97,7 +97,8 @@ A match is created when both sides express interest. The interaction does not ha
 * Complete overview of previously answered questions
 * Ability to edit answers afterwards
 * Matching engine for comparing answers from both sides
-* Weighted matching criteria
+* Weighted matching criteria, including salary, location, skills, and experience
+* Up to three must-haves per side; unsuitable cards move to the end
 * Transparent match score with explanations
 * Mutual interest model
 * A real match is only created when both sides express interest
@@ -114,14 +115,14 @@ JobMatch does not rely exclusively on traditional profile data for matching.
 
 Job seekers and companies complete their own questionnaire for the selected job category. This makes it possible to compare not only technical skills, but also expectations regarding collaboration.
 
-In every job category, each side answers 37 questions in seven categories. QA Engineer, UX/UI Designer, and Data Analyst have their own technical questions; the other questions are shared. The examples show **Junior Developer**. Every question has a counterpart on the other side, so the answers can be compared directly:
+In every job category, each side can answer 45 questions in seven categories. With the **quick start** ("Schnellstart"), the 11 required questions are enough to see the first cards. QA Engineer, UX/UI Designer, and Data Analyst have their own technical questions; the other questions are shared. The examples show **Junior Developer**. Every question has a counterpart on the other side, so the answers can be compared directly:
 
 | Category | Examples (job seeker ↔ company) |
 |---|---|
-| Technik | Technologies, development areas, tools (Git, Docker, …), working methods (Scrum, Code Reviews, …), code quality, features vs. maintenance, AI tools |
-| Zusammenarbeit | Working style, responsibility, team languages, feedback frequency, pair programming, sync vs. async communication, meetings, team size |
+| Technik | Technologies, skill level at the start, development areas, tools (Git, Docker, …), working methods (Scrum, Code Reviews, …), code quality, features vs. maintenance, AI tools |
+| Zusammenarbeit | Working style, responsibility, team languages, feedback frequency, pair programming, sync vs. async communication, meetings, team size, error culture, clearly described tasks, customer contact |
 | Lernen und Entwicklung | Onboarding, buddy, learning style vs. knowledge sharing, training budget, career direction |
-| Rahmenbedingungen | Work model, office days, weekly hours, start date, overtime, required German level |
+| Rahmenbedingungen | Work model, office days, weekly hours, start date, overtime, contract type, flexible hours, business travel, salary levels, required German level |
 | Werte | Priorities vs. offers, flat hierarchies, industry, social impact |
 | Bewerbungsprozess | Preferred interview formats, time until an offer |
 | Persönlich | Free-text answers about motivation, problem solving, expectations, recent projects, and culture |
@@ -132,7 +133,9 @@ Questions about age, family, origin, religion, health, or disability are deliber
 
 The answers are compared and converted into a match score.
 
-Different criteria can be weighted so that important aspects have a stronger influence on the matching result.
+Different criteria can be weighted so that important aspects have a stronger influence on the matching result. The card also shows how many of the 44 criteria could be compared.
+
+Each side can mark up to three answers as a **must-have** ("Muss"). If one is not met, the card names it and moves to the end of the list. Nothing is hidden, and the score itself does not change.
 
 In addition, reasons for the match are displayed so that the result remains understandable.
 
@@ -140,10 +143,13 @@ In addition, reasons for the match are displayed so that the result remains unde
 
 | Part | Weight | Method |
 |---|---:|---|
-| Choice questions (32 weighted criteria) | 85 % | Set overlap, coverage, exact matches, ordinal closeness, and "at least / at most" comparisons (e.g. office days, German level) |
+| Choice questions (40 weighted criteria) | 85 % (together with key facts) | Coverage of needs and wishes, partial points for neighbouring answers (e.g. hybrid vs. remote), and "at least / at most" comparisons (e.g. office days, German level) |
+| Key facts from profile and job posting (4 weighted criteria) | included above | Salary wish vs. salary range, location (by place name, not for remote jobs), skills, and experience level |
 | Personal free-text questions | 15 % | Shared topics, compared with the Dice coefficient |
 
 Criteria that at least one side left unanswered are skipped, and the remaining weights are redistributed, so optional questions never lower a score just because they are empty. The weights are defined in `backend/Services/MatchingService.cs`.
+
+Broad interests or additional offers do not lower the score. Before a match, companies only learn whether the salary fits, never the requested amount; individual answers stay hidden as well.
 
 For the free-text answers, `TextThemes` (in `backend/Services`) looks for topics such as feedback, mentoring, initiative, or error culture using a fixed list of keywords and word stems. If both sides share at least two topics, they are shown as a reason, for example: "Ihr legt beide Wert auf Weiterentwicklung, Mentoring und eigenständiges Problemlösen".
 
@@ -481,7 +487,7 @@ VITE_API_URL=http://localhost:5254
 
 ## Tests
 
-JobMatch has 262 automated tests, including accessibility (axe, WCAG 2.2 AA) and load time checks. Each run uses its own temporary database:
+JobMatch has 304 automated tests, including accessibility (axe, WCAG 2.2 AA) and load time checks. Each run uses its own temporary database:
 
 ```bash
 dotnet test backend.Tests          # backend: unit + integration (xUnit)
@@ -514,7 +520,7 @@ If you are not sure where to start, open an issue and describe what you would li
 * Connecting a real mail service and deploying the application
 * A view for handling reports
 * Further job categories
-* Extending the matching score with additional profile criteria such as experience, salary, and location
+* Comparing locations by distance instead of place name
 * More detailed match explanations and category-specific weighting
 * Extending the contact and application process after a match
 * Extending the matching logic with additional profile and preference data

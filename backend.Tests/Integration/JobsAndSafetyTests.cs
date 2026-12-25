@@ -52,6 +52,7 @@ public class JobPostingTests(JobMatchFactory factory) : IClassFixture<JobMatchFa
     [InlineData("salaryMin", 90000, "Mindestgehalt")]
     [InlineData("salaryMax", -1, "Jahresgehalt")]
     [InlineData("tasks", "", "Aufgaben")]
+    [InlineData("experienceLevel", "Chef", "Erfahrungslevel")]
     public async Task Ungueltige_Angaben_werden_mit_Hinweis_abgelehnt(string field, object value, string message)
     {
         var company = factory.CreateHttpsClient();
@@ -129,6 +130,93 @@ public class JobPostingTests(JobMatchFactory factory) : IClassFixture<JobMatchFa
         // Mit Bewertungen steht die Kategorie fest
         Assert.Equal(HttpStatusCode.Conflict, (await company.PutAsJsonAsync($"/api/jobs/{first}", NewJob("UX Designer", "QA Engineer"))).StatusCode);
     }
+
+    private static List<JsonElement> List(JsonElement card, string property) => card.GetProperty(property).EnumerateArray().ToList();
+
+    [Fact]
+    public async Task Karte_zeigt_Datenbasis_und_Eckdaten_ohne_den_Gehaltswunsch_zu_verraten()
+    {
+        var company = await CompanyAsync("eckdaten@beispiel.de");
+        await company.PostAsJsonAsync("/api/questionnaires/Data%20Analyst", new { answers = Analyst(Answers.CompanyRequired(), "careerSupport") });
+        var jobId = await CreateJobAsync(company, new
+        {
+            title = "Analyst", jobType = "Data Analyst", location = "Berlin", workModel = "Hybrid", salaryMin = 42000, salaryMax = 48000,
+            skills = new[] { "SQL" }, tasks = "Du wertest Daten aus.", experienceLevel = "Junior",
+        });
+        var user = factory.CreateHttpsClient();
+        var userId = await user.RegisterAndLoginAsync("gehalt@beispiel.de");
+        await user.PostAsJsonAsync("/api/profile", new { name = "Gesa Gehalt", salaryExpectation = "50123", location = "Berlin", experienceLevel = "Junior", skills = new[] { "SQL" } });
+        await user.PostAsJsonAsync("/api/questionnaires/Data%20Analyst", new { answers = Analyst(Answers.ApplicantRequired(), "careerDirection") });
+
+        var job = Assert.Single((await user.GetJsonAsync("/api/matching/candidates?jobType=Data%20Analyst")).EnumerateArray());
+        Assert.Equal(44, job.GetProperty("totalCriteria").GetInt32());
+        Assert.Equal(12, job.GetProperty("comparedCriteria").GetInt32()); // acht Pflichtfragen und vier Eckdaten
+        Assert.Equal("Junior", job.GetProperty("experienceLevel").GetString());
+        Assert.Contains("2.123 €", Assert.Single(List(job, "hints")).GetString());
+
+        var response = await company.GetStringAsync($"/api/matching/candidates?jobId={jobId}");
+        Assert.DoesNotContain("50123", response);
+        Assert.DoesNotContain("2.123", response);
+        var applicant = Assert.Single(JsonDocument.Parse(response).RootElement.EnumerateArray());
+        Assert.Equal("Das Gehalt passt nur teilweise", Assert.Single(List(applicant, "hints")).GetString());
+
+        // Nach dem Match sehen beide die Beträge
+        await user.LikeAsync(jobId);
+        await company.LikeAsync(jobId, userId);
+        var compare = await company.GetJsonAsync($"/api/matching/compare?targetUserId={userId}&jobId={jobId}");
+        Assert.Equal("50.123 €", List(compare, "items")[0].GetProperty("otherAnswer").GetString());
+    }
+
+    private static Dictionary<string, object?> Analyst(Dictionary<string, object?> answers, string careerKey) => Answers.Merge(answers, new()
+    {
+        ["technologies"] = new[] { "SQL" }, ["developmentFocus"] = new[] { "A/B-Tests" }, [careerKey] = new[] { "Data Science" },
+    });
+
+    [Fact]
+    public async Task Nicht_erfuelltes_Muss_steht_am_Ende_und_zeigt_keine_fremden_Antworten()
+    {
+        var company = await CompanyAsync("muss@beispiel.de");
+        await company.PostAsJsonAsync("/api/questionnaires/QA%20Engineer", new { answers = Qa(Answers.CompanyRequired(), "careerSupport", new() { ["germanLevel"] = "C1", ["mustHaves"] = new[] { "germanLevel" } }) });
+        object QaJob(string title, string workModel) => new { title, jobType = "QA Engineer", location = "Berlin", workModel, skills = Array.Empty<string>(), tasks = "Du testest." };
+        var onSite = await CreateJobAsync(company, QaJob("Vor Ort", "Vor Ort"));
+        var hybrid = await CreateJobAsync(company, QaJob("Hybrid", "Hybrid"));
+
+        var user = factory.CreateHttpsClient();
+        await user.RegisterAndLoginAsync("musskandidatin@beispiel.de");
+        await user.PostAsJsonAsync("/api/profile", new { name = "Mara Muss" });
+        async Task<List<JsonElement>> CardsAsync(string german)
+        {
+            var save = await user.PostAsJsonAsync("/api/questionnaires/QA%20Engineer", new { answers = Qa(Answers.ApplicantRequired(), "careerDirection", new() { ["germanLevel"] = german, ["mustHaves"] = new[] { "workModel" } }) });
+            Assert.Equal(HttpStatusCode.OK, save.StatusCode);
+            return (await user.GetJsonAsync("/api/matching/candidates?jobType=QA%20Engineer")).EnumerateArray().ToList();
+        }
+
+        // Eigenes Muss: das Arbeitsmodell der Stelle ist ohnehin öffentlich
+        var cards = await CardsAsync("C1");
+        Assert.Equal([hybrid, onSite], cards.Select(c => c.GetProperty("jobId").GetInt32()));
+        Assert.Empty(List(cards[0], "mustConflicts"));
+        var own = Assert.Single(List(cards[1], "mustConflicts"));
+        Assert.True(own.GetProperty("ownMust").GetBoolean());
+        Assert.Equal("Hybrid", own.GetProperty("ownAnswer").GetString());
+        Assert.Equal("Vor Ort", own.GetProperty("otherAnswer").GetString());
+
+        // Muss der Gegenseite: Thema und eigene Antwort, aber nicht deren Antwort
+        cards = await CardsAsync("A2");
+        var theirs = Assert.Single(List(cards[0], "mustConflicts"));
+        Assert.False(theirs.GetProperty("ownMust").GetBoolean());
+        Assert.Equal("Deutschniveau", theirs.GetProperty("topic").GetString());
+        Assert.Equal("A2", theirs.GetProperty("ownAnswer").GetString());
+        Assert.Equal(JsonValueKind.Null, theirs.GetProperty("otherAnswer").ValueKind);
+
+        var applicant = Assert.Single((await company.GetJsonAsync($"/api/matching/candidates?jobId={onSite}")).EnumerateArray());
+        Assert.All(List(applicant, "mustConflicts"), c => Assert.Equal(JsonValueKind.Null, c.GetProperty("otherAnswer").ValueKind));
+        Assert.Equal(2, List(applicant, "mustConflicts").Count);
+    }
+
+    private static Dictionary<string, object?> Qa(Dictionary<string, object?> answers, string careerKey, Dictionary<string, object?> more) => Answers.Merge(answers, new()
+    {
+        ["technologies"] = new[] { "Playwright" }, ["developmentFocus"] = new[] { "API-Tests" }, [careerKey] = new[] { "Testmanagement" },
+    }, more);
 
     [Fact]
     public async Task Pausierte_Stellen_sind_unsichtbar_und_nicht_bewertbar()
